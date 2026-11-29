@@ -48,22 +48,46 @@ def test_t10_level_bias_drives_underfeed():
     assert true_levels[-1] < -0.030  # underfeed drove true level well low
 
 
-def test_t10_protection_acts_on_sensed_not_truth():
-    """A -350 mm bias makes the SENSED level cross LOLO while truth is normal:
-    protection must trip on the sensed value."""
+def test_t10_level_trips_read_the_protection_transmitter():
+    """0.4.1 (was test_t10_protection_acts_on_sensed_not_truth): a -350 mm bias
+    on the drum-level transmitter makes the SENSED level cross LOLO while truth
+    is normal. The low-low trip reads its own protection transmitter, which the
+    instrument fault does not reach, so it must NOT trip; the DRUM_LVL_LO alarm
+    reads the sensed value and does come in."""
     sim = make_sim()
     from hotwell.sensors import SensorFault
     sim.sensors.faults["drum_level"] = SensorFault(kind="bias", bias=-0.35,
                                                    t_start=0.0)
     for _ in range(int(5 / sim.dt)):
         sim.step()
-        if sim.disc.mft:
-            break
-    print(f"MFT={sim.disc.mft} at t={sim.t:.2f}s, true level "
-          f"{sim.last_aux.drum_level * 1e3:.1f} mm, first_out={sim.engine.first_out}")
-    assert sim.disc.mft
-    assert sim.engine.first_out[0][1] == "DRUM_LVL_LOLO"
-    assert abs(sim.last_aux.drum_level) < 0.05  # truth was fine
+    alarms = dict(sim.last_obs.alarms)
+    print(f"MFT={sim.disc.mft} at t={sim.t:.2f}s, sensed level "
+          f"{sim.last_obs.values['drum_level'] * 1e3:.1f} mm, protection transmitter "
+          f"{sim.sensors.last_protection['drum_level'] * 1e3:.1f} mm, true "
+          f"{sim.last_aux.drum_level * 1e3:.1f} mm, alarms {alarms}, "
+          f"first_out={sim.engine.first_out}")
+    assert sim.last_obs.values["drum_level"] < -0.30
+    assert not sim.disc.mft and sim.engine.first_out == []
+    assert "DRUM_LVL_LOLO" not in alarms
+    assert alarms.get("DRUM_LVL_LO") == "active"
+    assert abs(sim.sensors.last_protection["drum_level"]) < 0.05
+
+
+def test_t10_sensed_channel_conditions_still_act_on_sensed():
+    """Conditions without a channel still read the sensed value: a bias that
+    puts the sensed fp1_npsh_margin at 0.2 m (setpoint 0.5 m) trips FP-1 on
+    FP1_SUCTION while the true margin is healthy."""
+    sim = make_sim()
+    from hotwell.sensors import SensorFault
+    true0 = sim.last_obs.values["fp1_npsh_margin"]
+    sim.sensors.faults["fp1_npsh_margin"] = SensorFault(kind="bias", bias=-(true0 - 0.2),
+                                                        t_start=0.0)
+    for _ in range(int(7 / sim.dt)):
+        sim.step()
+    print(f"sensed margin {sim.last_obs.values['fp1_npsh_margin']:.2f} m (healthy "
+          f"{true0:.2f} m), fp1 {sim.disc.pump_modes['fp1']}, first_out "
+          f"{sim.engine.first_out}")
+    assert [c for _, c in sim.engine.first_out][:1] == ["FP1_SUCTION"]
 
 
 def test_stuck_sensor_holds_value():

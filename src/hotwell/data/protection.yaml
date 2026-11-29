@@ -1,7 +1,8 @@
 # Protection and alarm table — first-class contract (plan section 7).
 # The panel annunciator and the agent's recommendation validator read this
-# same file in later phases. All setpoints SI; signals are SENSED instrument
-# names from the observation spec (protection never sees truth).
+# same file in later phases. All setpoints SI; signals are instrument names
+# from the observation spec. Conditions read the SENSED value unless `channel`
+# says otherwise (0.4.1; only the safety valve reads the process value).
 #
 # op: lt | gt.  delay [s]: condition must hold this long to activate.
 # latching: true => stays active after the condition clears, until trips.reset.
@@ -10,6 +11,14 @@
 # label: optional annunciator legend, 1-2 lines of <= 12 chars (0.2.0);
 #        defaults to the bare id. Display data only — the protection engine
 #        never reads it.
+# channel: optional (0.4.1), which value of `signal` the condition reads:
+#        sensed (default) — the instrument controllers and the panel see;
+#        protection — a dedicated trip transmitter on the same process point,
+#          same noise, but instrument faults do not reach it (identical to
+#          sensed while no instrument fault is active on the signal);
+#        process — the process value, for self-actuated devices.
+#        So a stuck control transmitter can no longer blind the drum-level
+#        trips or hold the safety valve shut (0.4.1, see CHANGELOG).
 # CP/FP overload trips are scenario-injected events, not table conditions.
 #
 # NOTE (0.2.0): the operator manual trips (`trips.manual_mft`,
@@ -22,16 +31,18 @@ conditions:
   - {id: DRUM_LVL_LO,   signal: drum_level, op: lt, setpoint: -0.150, delay: 2.0,
      latching: false, actions: [alarm], label: ["DRUM LEVEL", "LOW"]}
   - {id: DRUM_LVL_LOLO, signal: drum_level, op: lt, setpoint: -0.300, delay: 1.0,
-     latching: true,  actions: [mft, turbine_trip], label: ["DRUM LEVEL", "LOW LOW"]}
+     latching: true,  actions: [mft, turbine_trip], label: ["DRUM LEVEL", "LOW LOW"],
+     channel: protection}
   - {id: DRUM_LVL_HI,   signal: drum_level, op: gt, setpoint: 0.150, delay: 2.0,
      latching: false, actions: [alarm], label: ["DRUM LEVEL", "HIGH"]}
   - {id: DRUM_LVL_HIHI, signal: drum_level, op: gt, setpoint: 0.300, delay: 1.0,
-     latching: true,  actions: [turbine_trip], label: ["DRUM LEVEL", "HIGH HIGH"]}
+     latching: true,  actions: [turbine_trip], label: ["DRUM LEVEL", "HIGH HIGH"],
+     channel: protection}
   - {id: DRUM_P_HI,     signal: drum_pressure, op: gt, setpoint: 8.4e+6, delay: 2.0,
      latching: false, actions: [alarm], label: ["DRUM PRESS", "HIGH"]}
   - {id: SAFETY_VALVE,  signal: drum_pressure, op: gt, setpoint: 8.6e+6, delay: 0.0,
      latching: false, actions: [safety_valve], reseat: 8.3e+6,
-     label: ["SAFETY VALVE", "OPEN"]}
+     label: ["SAFETY VALVE", "OPEN"], channel: process}
   - {id: DRUM_P_LO,     signal: drum_pressure, op: lt, setpoint: 7.2e+6, delay: 5.0,
      latching: false, actions: [alarm], label: ["DRUM PRESS", "LOW"]}
   - {id: FREQ_LO,       signal: frequency, op: lt, setpoint: 59.5, delay: 2.0,

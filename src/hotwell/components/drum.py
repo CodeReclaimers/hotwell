@@ -58,6 +58,12 @@ class DrumBoiler(ABC):
         """Write this model's equilibrium states at (p0, rated flows) into y —
         the analytic guess polished by the steady-state root solve."""
 
+    def envelope(self, y: list[float]) -> str | None:
+        """0.4.1: None while state y is inside the model's physical envelope,
+        else a short reason ("drum full", ...). Must not change any model
+        state (warm starts included): it runs on every accepted step."""
+        return None
+
     @abstractmethod
     def state_indices(self) -> list[int]:
         """Registered state indices, for the steady-state residual rows."""
@@ -167,6 +173,29 @@ class TwoStateDrum(DrumBoiler):
 
     def mass(self, y: list[float]) -> float:
         return y[self.i_m]
+
+    #: relative closure residual above which the (p, x) solve has failed
+    ENVELOPE_RTOL = 1e-6
+
+    def envelope(self, y: list[float]) -> str | None:
+        """Checks the closure solution left by the last outputs(y) call (the
+        simulator calls this right after the step's final derivative
+        evaluation at y). Pressure or quality at a clamp, or a residual, means
+        no saturated mixture of mass M fills the volume with energy U: the drum
+        is solid (overfilled), dry, or outside the property fits."""
+        from hotwell import steam_properties as sp
+        p, x = self._p_warm, self._x_warm
+        if not self.p.p_min < p < self.p.p_max:
+            return f"drum pressure at the property-fit clamp ({p:.4g} Pa)"
+        if not 1e-6 < x < 0.9:
+            return "drum full (no steam space)" if x <= 1e-6 else "drum dry"
+        m, u = y[self.i_m], y[self.i_u]
+        v_spec, u_spec = self.p.v_total / m, u / m
+        f1 = sp.v_f(p) + x * (sp.v_g(p) - sp.v_f(p)) - v_spec
+        f2 = sp.u_f(p) + x * (sp.u_g(p) - sp.u_f(p)) - u_spec
+        if abs(f1) > self.ENVELOPE_RTOL * v_spec or abs(f2) > self.ENVELOPE_RTOL * abs(u_spec):
+            return "drum closure did not converge"
+        return None
 
     def steady_init(self, y: np.ndarray, p0: float, m_fw: float,
                     q_fire: float) -> None:
@@ -387,6 +416,26 @@ class AstromBellDrum(DrumBoiler):
         ydot[self.i_vwt] = dvwt
         ydot[self.i_ar] = dar
         ydot[self.i_vsd] = dvsd
+
+    def envelope(self, y: list[float]) -> str | None:
+        """Pressure inside the property-fit clamps [p_min, p_max] (outside them
+        the properties are frozen, so the equations are no longer the model),
+        and the drum neither full nor empty: 0 < V_wd + V_sd < V_d, i.e. the
+        level between -ref_below/A_d and (V_d - ref_below)/A_d (+-1.0 m at the
+        baseline scale). Pure: reads y only."""
+        p = y[self.i_p]
+        if not self.p.p_min <= p <= self.p.p_max:
+            return f"drum pressure outside the property fits ({p:.4g} Pa)"
+        if y[self.i_vwt] >= self.vt:
+            return "drum full (no steam volume)"
+        _, rw, rs, _, _, drw, drs, _, _, _ = self._props(p)
+        _, av, _, _ = self._void(y[self.i_ar], rw, rs, drw, drs)
+        below = y[self.i_vwt] - self.vdc - (1.0 - av) * self.vr + y[self.i_vsd]
+        if below >= self.vd:
+            return "drum full (level above the drum top)"
+        if below <= 0.0:
+            return "drum empty (level below the drum bottom)"
+        return None
 
     def mass(self, y: list[float]) -> float:
         _, rw, rs, _, _, _, _, _, _, _ = self._props(y[self.i_p])

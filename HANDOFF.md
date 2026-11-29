@@ -1,15 +1,34 @@
-# HANDOFF — hotwell 0.4.0
+# HANDOFF — hotwell 0.4.1
 
-Benchmark-readiness core release, 2026-11-07, tag `v0.4.0`, plan
-`PLAN-0.4-benchmark-core.md` (approved; decisions Q1–Q5 in its §4). Public at
-<https://github.com/CodeReclaimers/hotwell> (MIT), installed from GitHub tags only:
-`pip install "hotwell @ git+https://github.com/CodeReclaimers/hotwell@v0.4.0"`.
+Benchmark-readiness core release 0.4.0 (2026-11-07, plan
+`PLAN-0.4-benchmark-core.md`, approved; decisions Q1–Q5 in its §4), plus the 0.4.1
+protection and envelope fix (2026-11-29, tag `v0.4.1`; see "0.4.1" below and
+CHANGELOG). Public at <https://github.com/CodeReclaimers/hotwell> (MIT), installed
+from GitHub tags only:
+`pip install "hotwell @ git+https://github.com/CodeReclaimers/hotwell@v0.4.1"`.
 
 This file is the current state. History lives elsewhere:
 - `CHANGELOG.md` lists every change per milestone (M0–M7) and starts with upgrade notes.
 - `progress-*.md` holds per-commit logs with verbatim evidence and rejected alternatives.
 - Earlier HANDOFFs are in git: `git show v0.3.0:HANDOFF.md`, and the 0.4.0
   milestone-by-milestone diary at `git show 3e381c3:HANDOFF.md`.
+
+## 0.4.1 (2026-11-29, Alan: "Go ahead with all 3 fixes")
+
+Found through a benchmark-generation crash; the diagnosis is in CHANGELOG 0.4.1 and
+`progress-20261129.md`. Three fixes:
+
+1. **Envelope guard.** An integration exception, or an accepted state outside the
+   models' physical envelope, ends the run at the last valid state
+   (`Observation.envelope_exit`). It never silently continues, and never raises
+   out of `step()` on that step.
+2. **The safety valve acts on process drum pressure** (`channel: process`).
+3. **The drum-level LOLO/HIHI trips read a protection transmitter** that
+   instrument faults don't reach (`channel: protection`).
+
+Hash evidence: with only fix 2 reverted, all six goldens equal 0.4.0, so fixes 1
+and 3 are bit-identical on them. Fix 2 re-pins the two `cp1_trip_unrecovered`
+entries.
 
 ## Status summary
 
@@ -85,7 +104,7 @@ Evidence below is the tests' own printout (`pytest -s`) from that run unless not
 | T7 casualty (unrecovered) | pass | FP1_SUCTION at +92.90 s (window 45–120 s); MFT via DRUM_LVL_LOLO; first-out CP1_TRIP:overload |
 | T8 casualty (recovered) | pass | zero trips; levels at +300 s: drum +1.0 mm, DA +0.002 m, HW −0.003 m |
 | T9 inverse response | pass | AB swell +6.1 mm on the load step; two_state −0.0 mm (monotone) |
-| T10 sensor fault | pass | bias → underfeed; −350 mm bias → MFT on sensed LOLO with truth normal |
+| T10 sensor fault | pass | bias → underfeed; −350 mm bias → DRUM LEVEL LOW alarm, no LOLO trip (0.4.1: the trip reads the protection transmitter) |
 | T11 performance | pass | 1 h simulated in 15.9 s wall (227× real time; budget 60 s) |
 | T12 action validation | pass | rejections recorded with reasons, no raise |
 
@@ -339,6 +358,29 @@ D1–D19 are phase 1 (0.1.0); D20 onward are 0.4.0.
 
 ## For future investigation
 
+Recorded 2026-11-29 (0.4.1), not pursued:
+
+- **Safety-valve capacity versus post-turbine-trip boil-off.**
+  - `c_sv` passes about 92 kg/s at 8.6 MPa, documented as at least 1.2 × rated
+    steam.
+  - A turbine trip drops the bus, so every pump stops and feed is lost. Firing
+    holds (there is no MFT on a turbine trip), and with no subcooled feed to
+    heat, 80 % firing boils off about 140 kg/s.
+  - Pressure then rises to about 10.8 MPa (+25 %) with the valve open, until
+    LOLO trips MFT.
+  - Seen in benchmark runs with healthy pressure sensors, and in `test_041`'s
+    stuck-transmitter case.
+  - Options: size the valve for maximum evaporation; add a boiler trip on
+    turbine trip, as many units without steam bypass have; or both.
+- **Other trips still read the panel instrument**, so one transmitter fault can
+  blind them or cause a spurious trip: OVERSPEED and UF_TRIP (`frequency`;
+  overspeed protection is normally mechanical or independent), the four NPSH
+  trips, and COND_P_HIHI. The `channel` mechanism covers them with a YAML change
+  each. Each such change alters runs with a fault on that instrument.
+- **The envelope guard is a backstop.** A run that ends on it is a modelling gap
+  (no carryover, dry-out or solid-drum physics), not a plant event. Consumers
+  should treat it as an unusable run.
+
 Recorded on Alan's direction (2026-11-07); deliberately not pursued in 0.4.0.
 
 - **T2 steady-state drift since 0.3.0.**
@@ -542,7 +584,9 @@ symptom-based, and `test_manual_sync.py` forbids fault-event names in it.
 
 ## Release history (summary; full detail in CHANGELOG)
 
-- **0.4.0 (2026-11-07)** — this document.
+- **0.4.1 (2026-11-29)** — envelope guard, safety valve on process pressure,
+  drum-level trips on a protection transmitter (section "0.4.1" above).
+- **0.4.0 (2026-11-07)** — benchmark-readiness core.
 - **0.3.0 (2026-08-29)** — station-service pump motor loads on the islanded bus.
   Scenario `load_mw` stays the commanded gross output. Station service at 60 MW is
   1040.7 kW. FP-2 start +0.33 MW on the meter; CP-2 start +23 kW, below the meter's

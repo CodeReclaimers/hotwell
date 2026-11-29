@@ -30,6 +30,12 @@ clamping or the plant state. A run with a fault and its fault-free twin
 therefore see identical z sequences on every instrument. The init sample
 (`noisy=False`) draws nothing.
 
+Protection transmitters (0.4.1): for the instruments named in `protected`,
+`sample` also fills `last_protection` with the value a dedicated trip
+transmitter on the same process point reads: the same pipeline and the same
+noise draw, without any instrument fault. It draws nothing extra (I2 holds),
+and it equals the sensed value whenever no fault is active on the instrument.
+
 The instrument list below is the observation contract for the later panel
 and agent phases; keep it boring and explicit.
 """
@@ -136,6 +142,10 @@ class Observation:
     alarms: list[tuple[str, str]]          # (alarm id, state) — active/acknowledged
     indications: dict[str, bool | str]     # run lights, breaker/trip flags (honest)
     plant_dead: bool = False
+    #: 0.4.1: set (a short reason) on the observation that ends a run because
+    #: the plant left the models' physical envelope; see Simulator.step. Not
+    #: part of observation_bytes.
+    envelope_exit: str | None = None
 
 
 def observation_bytes(obs: Observation) -> bytes:
@@ -171,7 +181,7 @@ class SensorBank:
     BLOCK = 4096
 
     def __init__(self, noise: dict | None = None, streams=None,
-                 dt: float = 0.05) -> None:
+                 dt: float = 0.05, protected: tuple[str, ...] = ()) -> None:
         self.spec = {s.name: s for s in OBSERVATION_SPEC}
         self.names = [s.name for s in OBSERVATION_SPEC]
         self.faults: dict[str, SensorFault] = {}
@@ -198,6 +208,13 @@ class SensorBank:
         #: this step's raw standard-normal draws, in OBSERVATION_SPEC order
         #: (None until the first noisy sample). Exposed for the I2 twin test.
         self.last_draws: np.ndarray | None = None
+        unknown = set(protected) - set(self.spec)
+        if unknown:
+            raise ValueError(f"protected names unknown instruments: {sorted(unknown)}")
+        #: 0.4.1: instruments with a dedicated protection transmitter
+        self.protected = frozenset(protected)
+        #: 0.4.1: this sample's protection-transmitter values (see module doc)
+        self.last_protection: dict[str, float] = {}
 
     def _draw(self) -> np.ndarray:
         if self._j >= self._buf.shape[1]:
@@ -217,11 +234,14 @@ class SensorBank:
             self.last_draws = z.copy()
             noise_vec = self._u
         out: dict[str, float] = {}
+        prot: dict[str, float] = {}
         for i, name in enumerate(self.names):
             s = self.spec[name]
             v = truth[name]
             f = self.faults.get(name)
             active = f is not None and f.t_start <= t < f.t_end
+            if active and name in self.protected:
+                prot[name] = self._fault_free(i, s, v, noise_vec)
             if not active:
                 self._lag.pop(name, None)
             if active and f.kind == "lag":
@@ -247,8 +267,26 @@ class SensorBank:
                 v = s.hi
             v = round(v / s.resolution) * s.resolution
             out[name] = v
+            if name in self.protected and name not in prot:
+                prot[name] = v
         self._last = out
+        self.last_protection = prot
         return out
+
+    def _fault_free(self, i: int, s: InstrumentSpec, v: float,
+                    noise_vec: np.ndarray | None) -> float:
+        """The pipeline without the fault stages: truth + noise -> clamp ->
+        quantize. Must stay the same arithmetic as `sample` takes with no fault
+        active, so a protection transmitter equals the sensed value then."""
+        if noise_vec is not None:
+            sig = self._sigma[i]
+            if sig != 0.0:
+                v = v + sig * float(noise_vec[i])
+        if v < s.lo:
+            v = s.lo
+        elif v > s.hi:
+            v = s.hi
+        return round(v / s.resolution) * s.resolution
 
 
 @dataclass

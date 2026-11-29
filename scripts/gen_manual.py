@@ -221,15 +221,21 @@ def _cond_text(c) -> str:
     return f"`{sig}` {op} {si} ({op} {cust})"
 
 
+#: 0.4.1: what each protection channel (tables.CHANNELS) reads, in manual words
+_CHANNEL_WORDS = {"sensed": "the instrument", "protection": "trip transmitter",
+                  "process": "process (self-acting)"}
+
+
 def block_protection() -> str:
     t = load_protection_table()
     rows = []
     for c in t.conditions:
         acts = _actions_text(c)
         extra = f"; reseats {c.reseat / 1e6:.2f} MPa" if c.reseat else ""
-        rows.append([f"`{c.id}`", " / ".join(c.label), _cond_text(c), f"{_g(c.delay)} s",
+        rows.append([f"`{c.id}`", " / ".join(c.label), _cond_text(c),
+                     _CHANNEL_WORDS[c.channel], f"{_g(c.delay)} s",
                      "yes" if c.latching else "no", acts + extra])
-    return _table(["Id", "Window legend", "Condition (sensed)", "Delay", "Latching",
+    return _table(["Id", "Window legend", "Condition", "Reads", "Delay", "Latching",
                    "Action"], rows)
 
 
@@ -302,7 +308,8 @@ def block_arp(cid: str) -> str:
         raise KeyError(f"arp_{cid}: no such protection condition")
     acts = _actions_text(c)
     return (f"**Window:** {' / '.join(c.label)} · **Condition:** {_cond_text(c)} for "
-            f"{_g(c.delay)} s · **Latching:** {'yes' if c.latching else 'no'} · "
+            f"{_g(c.delay)} s · **Reads:** {_CHANNEL_WORDS[c.channel]} · "
+            f"**Latching:** {'yes' if c.latching else 'no'} · "
             f"**Automatic action:** {acts}\n")
 
 

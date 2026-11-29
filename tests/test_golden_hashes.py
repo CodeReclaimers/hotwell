@@ -36,6 +36,15 @@ Observation goldens RE-PINNED IN M5b (2026-11-07): OBSERVATION_SPEC grew by 4
 instruments (makeup_flow, makeup_valve_pos, cp1/cp2_npsh_margin). All six STATE
 goldens and step counts are unchanged: gate G1, the makeup valve stays exactly
 closed in every canonical scenario.
+
+0.4.1 (2026-11-29): the two cp1_trip_unrecovered entries RE-PINNED,
+deliberately: the drum safety valve now acts on the process pressure, not on
+the sensed drum_pressure (fix 2; it lifts at a slightly different step after
+the trip). The other four entries are unchanged. Checked by running every
+scenario with only the safety valve's channel reverted to `sensed`: all six
+state and observation hashes and step counts then equal the 0.4.0 goldens, so
+the protection-transmitter channel (fix 3) and the envelope guard (fix 1) are
+bit-identical here. New values from scripts/golden_hashes.py.
 """
 import pytest
 
@@ -52,9 +61,9 @@ FIDELITIES = {
 # (fidelity, scenario) -> (steps, state_history_hash, observation_hash)
 GOLDEN = {
     ("two_state_1e", "cp1_trip_unrecovered"): (
-        8550,
-        "2f2c4a18fc03617cb06f40ec25d18cc063c88879e8bacae942a68fd858c9b66f",
-        "f4c4cccdb0288ad6c06a1e0d6cedda598c15cf89c414d98308ddc80ac169bef7"),
+        8554,
+        "7e054260262cba82717f15a779387f586086f03e938727d7950164876ca5d4a9",
+        "2968621185ff43d1c8e78406813068a11596f45128f2f1e060b53f9466561986"),
     ("two_state_1e", "cp1_trip_recovered"): (
         18000,
         "dcd1b3a5290214940b80fa1ad34aea220d996637d35c4b1b8803b0ff3911439a",
@@ -64,9 +73,9 @@ GOLDEN = {
         "ac2199cc8b0b51a603464933c78cff344a18a6ff042c2949161f9d40ff5352d4",
         "028653f2de48e94ca50f6500ea6706f5096a78bcbf415648d8855b0e40aac12a"),
     ("astrom_bell_3e", "cp1_trip_unrecovered"): (
-        10468,
-        "4079cb8c94c05e9e39588a6292007db68918c4d0e2013d76703bf55ddc0ec5d9",
-        "96dea09f42f7ccaa56b593257c64be7874c7e86e6ce497da5de4d3e11315f3fb"),
+        10463,
+        "44b03e760ddb3329917e64c52e7a7b1951436573be4a0bcec7a94c757e8de993",
+        "691240ed79d4dee66d9f6f4fe415eeb85b5f6739aeba8882bd3ddf5231e3c006"),
     ("astrom_bell_3e", "cp1_trip_recovered"): (
         18000,
         "fc970dbee00475701add99d62730cce6f714918ee8ed5a5bb4e593a6abb43d31",
@@ -99,6 +108,7 @@ def test_golden_hashes(fidelity: str, scenario: str):
           f"t={sim.t:.2f} dead={sim.disc.plant_dead}\n"
           f"  state {sim.state_history_hash}\n  golden {state_h}\n"
           f"  obs   {sim.observation_hash}\n  golden {obs_h}")
+    assert sim.envelope_exit is None
     assert n == steps
     assert sim.state_history_hash == state_h
     assert sim.observation_hash == obs_h

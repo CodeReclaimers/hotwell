@@ -8,7 +8,7 @@ are a starting point for diagnosis, not a complete list.
 ## DRUM_LVL_LO
 
 <!-- BEGIN GENERATED: arp_DRUM_LVL_LO -->
-**Window:** DRUM LEVEL / LOW · **Condition:** `drum_level` < -0.15 m (< -5.9 in) for 2 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** DRUM LEVEL / LOW · **Condition:** `drum_level` < -0.15 m (< -5.9 in) for 2 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_DRUM_LVL_LO -->
 
 Drum level reading is below the low alarm point.
@@ -29,7 +29,7 @@ Drum level reading is below the low alarm point.
 ## DRUM_LVL_LOLO
 
 <!-- BEGIN GENERATED: arp_DRUM_LVL_LOLO -->
-**Window:** DRUM LEVEL / LOW LOW · **Condition:** `drum_level` < -0.3 m (< -11.8 in) for 1 s · **Latching:** yes · **Automatic action:** master fuel trip, turbine trip
+**Window:** DRUM LEVEL / LOW LOW · **Condition:** `drum_level` < -0.3 m (< -11.8 in) for 1 s · **Reads:** trip transmitter · **Latching:** yes · **Automatic action:** master fuel trip, turbine trip
 <!-- END GENERATED: arp_DRUM_LVL_LOLO -->
 
 Drum level reading is below the low-low trip point. The plant trips (MFT + turbine trip).
@@ -37,7 +37,8 @@ Drum level reading is below the low-low trip point. The plant trips (MFT + turbi
 **Probable causes**
 
 - Loss of feedwater not recovered in time.
-- A drum level transmitter failing low (the trip acts on the sensed value).
+- A real low level that the panel's level reading does not show, because the
+  panel transmitter has failed (the trip reads its own trip transmitter).
 
 **Actions**
 
@@ -47,7 +48,7 @@ Drum level reading is below the low-low trip point. The plant trips (MFT + turbi
 ## DRUM_LVL_HI
 
 <!-- BEGIN GENERATED: arp_DRUM_LVL_HI -->
-**Window:** DRUM LEVEL / HIGH · **Condition:** `drum_level` > 0.15 m (> 5.9 in) for 2 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** DRUM LEVEL / HIGH · **Condition:** `drum_level` > 0.15 m (> 5.9 in) for 2 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_DRUM_LVL_HI -->
 
 Drum level reading is above the high alarm point.
@@ -68,16 +69,17 @@ Drum level reading is above the high alarm point.
 ## DRUM_LVL_HIHI
 
 <!-- BEGIN GENERATED: arp_DRUM_LVL_HIHI -->
-**Window:** DRUM LEVEL / HIGH HIGH · **Condition:** `drum_level` > 0.3 m (> 11.8 in) for 1 s · **Latching:** yes · **Automatic action:** turbine trip
+**Window:** DRUM LEVEL / HIGH HIGH · **Condition:** `drum_level` > 0.3 m (> 11.8 in) for 1 s · **Reads:** trip transmitter · **Latching:** yes · **Automatic action:** turbine trip
 <!-- END GENERATED: arp_DRUM_LVL_HIHI -->
 
 Drum level reading is above the high-high trip point. The turbine trips.
 
 **Probable causes**
 
-- Uncontrolled overfeed.
+- Uncontrolled overfeed, including the level loop overfeeding on a failed
+  panel level transmitter (the trip reads its own trip transmitter, so it
+  comes in while the panel reading looks normal).
 - Level rise after loss of cold feed on the Åström–Bell drum.
-- Transmitter failing high.
 
 **Actions**
 
@@ -87,7 +89,7 @@ Drum level reading is above the high-high trip point. The turbine trips.
 ## DRUM_P_HI
 
 <!-- BEGIN GENERATED: arp_DRUM_P_HI -->
-**Window:** DRUM PRESS / HIGH · **Condition:** `drum_pressure` > 8.4 MPa (> 1204 psig) for 2 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** DRUM PRESS / HIGH · **Condition:** `drum_pressure` > 8.4 MPa (> 1204 psig) for 2 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_DRUM_P_HI -->
 
 Drum pressure is above the high alarm point.
@@ -106,7 +108,7 @@ Drum pressure is above the high alarm point.
 ## SAFETY_VALVE
 
 <!-- BEGIN GENERATED: arp_SAFETY_VALVE -->
-**Window:** SAFETY VALVE / OPEN · **Condition:** `drum_pressure` > 8.6 MPa (> 1233 psig) for 0 s · **Latching:** no · **Automatic action:** safety valve lifts
+**Window:** SAFETY VALVE / OPEN · **Condition:** `drum_pressure` > 8.6 MPa (> 1233 psig) for 0 s · **Reads:** process (self-acting) · **Latching:** no · **Automatic action:** safety valve lifts
 <!-- END GENERATED: arp_SAFETY_VALVE -->
 
 The drum safety valve has lifted.
@@ -114,6 +116,8 @@ The drum safety valve has lifted.
 **Probable causes**
 
 - Pressure overshoot after loss of feed or a large load rejection with firing still high.
+- Firing driven up by a drum pressure transmitter reading low. The valve acts on the real
+  pressure, so it lifts while the panel's pressure reading looks normal or low.
 
 **Actions**
 
@@ -122,7 +126,7 @@ The drum safety valve has lifted.
 ## DRUM_P_LO
 
 <!-- BEGIN GENERATED: arp_DRUM_P_LO -->
-**Window:** DRUM PRESS / LOW · **Condition:** `drum_pressure` < 7.2 MPa (< 1030 psig) for 5 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** DRUM PRESS / LOW · **Condition:** `drum_pressure` < 7.2 MPa (< 1030 psig) for 5 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_DRUM_P_LO -->
 
 Drum pressure is below the low alarm point.
@@ -141,7 +145,7 @@ Drum pressure is below the low alarm point.
 ## FREQ_LO
 
 <!-- BEGIN GENERATED: arp_FREQ_LO -->
-**Window:** BUS FREQ / LOW · **Condition:** `frequency` < 59.5 Hz for 2 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** BUS FREQ / LOW · **Condition:** `frequency` < 59.5 Hz for 2 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_FREQ_LO -->
 
 Bus frequency is below the low alarm point.
@@ -159,7 +163,7 @@ Bus frequency is below the low alarm point.
 ## FREQ_HI
 
 <!-- BEGIN GENERATED: arp_FREQ_HI -->
-**Window:** BUS FREQ / HIGH · **Condition:** `frequency` > 60.5 Hz for 2 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** BUS FREQ / HIGH · **Condition:** `frequency` > 60.5 Hz for 2 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_FREQ_HI -->
 
 Bus frequency is above the high alarm point.
@@ -175,7 +179,7 @@ Bus frequency is above the high alarm point.
 ## UF_SHED
 
 <!-- BEGIN GENERATED: arp_UF_SHED -->
-**Window:** UNDERFREQ / LOAD SHED · **Condition:** `frequency` < 58.8 Hz for 1 s · **Latching:** no · **Automatic action:** shed non-vital load
+**Window:** UNDERFREQ / LOAD SHED · **Condition:** `frequency` < 58.8 Hz for 1 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** shed non-vital load
 <!-- END GENERATED: arp_UF_SHED -->
 
 Underfrequency: the non-vital load block has been shed automatically.
@@ -192,7 +196,7 @@ Underfrequency: the non-vital load block has been shed automatically.
 ## UF_TRIP
 
 <!-- BEGIN GENERATED: arp_UF_TRIP -->
-**Window:** UNDERFREQ / TURB TRIP · **Condition:** `frequency` < 57 Hz for 2 s · **Latching:** yes · **Automatic action:** turbine trip
+**Window:** UNDERFREQ / TURB TRIP · **Condition:** `frequency` < 57 Hz for 2 s · **Reads:** the instrument · **Latching:** yes · **Automatic action:** turbine trip
 <!-- END GENERATED: arp_UF_TRIP -->
 
 Underfrequency trip: the turbine has tripped.
@@ -208,7 +212,7 @@ Underfrequency trip: the turbine has tripped.
 ## OVERSPEED
 
 <!-- BEGIN GENERATED: arp_OVERSPEED -->
-**Window:** TURBINE / OVERSPEED · **Condition:** `frequency` > 66 Hz for 0 s · **Latching:** yes · **Automatic action:** turbine trip
+**Window:** TURBINE / OVERSPEED · **Condition:** `frequency` > 66 Hz for 0 s · **Reads:** the instrument · **Latching:** yes · **Automatic action:** turbine trip
 <!-- END GENERATED: arp_OVERSPEED -->
 
 Turbine overspeed trip.
@@ -224,7 +228,7 @@ Turbine overspeed trip.
 ## FP1_SUCTION
 
 <!-- BEGIN GENERATED: arp_FP1_SUCTION -->
-**Window:** FP-1 SUCTION / LOW NPSH · **Condition:** `fp1_npsh_margin` < 0.5 m (< 1.6 ft) for 5 s · **Latching:** yes · **Automatic action:** trip FP-1
+**Window:** FP-1 SUCTION / LOW NPSH · **Condition:** `fp1_npsh_margin` < 0.5 m (< 1.6 ft) for 5 s · **Reads:** the instrument · **Latching:** yes · **Automatic action:** trip FP-1
 <!-- END GENERATED: arp_FP1_SUCTION -->
 
 FP-1 suction margin (NPSH) low: FP-1 has tripped.
@@ -241,7 +245,7 @@ FP-1 suction margin (NPSH) low: FP-1 has tripped.
 ## FP2_SUCTION
 
 <!-- BEGIN GENERATED: arp_FP2_SUCTION -->
-**Window:** FP-2 SUCTION / LOW NPSH · **Condition:** `fp2_npsh_margin` < 0.5 m (< 1.6 ft) for 5 s · **Latching:** yes · **Automatic action:** trip FP-2
+**Window:** FP-2 SUCTION / LOW NPSH · **Condition:** `fp2_npsh_margin` < 0.5 m (< 1.6 ft) for 5 s · **Reads:** the instrument · **Latching:** yes · **Automatic action:** trip FP-2
 <!-- END GENERATED: arp_FP2_SUCTION -->
 
 FP-2 suction margin (NPSH) low: FP-2 has tripped.
@@ -257,7 +261,7 @@ FP-2 suction margin (NPSH) low: FP-2 has tripped.
 ## CP1_SUCTION
 
 <!-- BEGIN GENERATED: arp_CP1_SUCTION -->
-**Window:** CP-1 SUCTION / LOW NPSH · **Condition:** `cp1_npsh_margin` < 0.25 m (< 0.8 ft) for 5 s · **Latching:** yes · **Automatic action:** trip CP-1
+**Window:** CP-1 SUCTION / LOW NPSH · **Condition:** `cp1_npsh_margin` < 0.25 m (< 0.8 ft) for 5 s · **Reads:** the instrument · **Latching:** yes · **Automatic action:** trip CP-1
 <!-- END GENERATED: arp_CP1_SUCTION -->
 
 CP-1 suction margin (NPSH) low: CP-1 has tripped.
@@ -274,7 +278,7 @@ CP-1 suction margin (NPSH) low: CP-1 has tripped.
 ## CP2_SUCTION
 
 <!-- BEGIN GENERATED: arp_CP2_SUCTION -->
-**Window:** CP-2 SUCTION / LOW NPSH · **Condition:** `cp2_npsh_margin` < 0.25 m (< 0.8 ft) for 5 s · **Latching:** yes · **Automatic action:** trip CP-2
+**Window:** CP-2 SUCTION / LOW NPSH · **Condition:** `cp2_npsh_margin` < 0.25 m (< 0.8 ft) for 5 s · **Reads:** the instrument · **Latching:** yes · **Automatic action:** trip CP-2
 <!-- END GENERATED: arp_CP2_SUCTION -->
 
 CP-2 suction margin (NPSH) low: CP-2 has tripped.
@@ -290,7 +294,7 @@ CP-2 suction margin (NPSH) low: CP-2 has tripped.
 ## HOTWELL_LO
 
 <!-- BEGIN GENERATED: arp_HOTWELL_LO -->
-**Window:** HOTWELL LVL / LOW · **Condition:** `hotwell_level` < -0.5 m (< -19.7 in) for 5 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** HOTWELL LVL / LOW · **Condition:** `hotwell_level` < -0.5 m (< -19.7 in) for 5 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_HOTWELL_LO -->
 
 Hotwell level is low.
@@ -307,7 +311,7 @@ Hotwell level is low.
 ## HOTWELL_HI
 
 <!-- BEGIN GENERATED: arp_HOTWELL_HI -->
-**Window:** HOTWELL LVL / HIGH · **Condition:** `hotwell_level` > 0.5 m (> 19.7 in) for 5 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** HOTWELL LVL / HIGH · **Condition:** `hotwell_level` > 0.5 m (> 19.7 in) for 5 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_HOTWELL_HI -->
 
 Hotwell level is high.
@@ -324,7 +328,7 @@ Hotwell level is high.
 ## DA_LO
 
 <!-- BEGIN GENERATED: arp_DA_LO -->
-**Window:** DA LEVEL / LOW · **Condition:** `da_level` < -0.5 m (< -19.7 in) for 5 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** DA LEVEL / LOW · **Condition:** `da_level` < -0.5 m (< -19.7 in) for 5 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_DA_LO -->
 
 Deaerator level is low.
@@ -341,7 +345,7 @@ Deaerator level is low.
 ## DA_HI
 
 <!-- BEGIN GENERATED: arp_DA_HI -->
-**Window:** DA LEVEL / HIGH · **Condition:** `da_level` > 0.5 m (> 19.7 in) for 5 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** DA LEVEL / HIGH · **Condition:** `da_level` > 0.5 m (> 19.7 in) for 5 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_DA_HI -->
 
 Deaerator level is high.
@@ -358,7 +362,7 @@ Deaerator level is high.
 ## COND_P_HI
 
 <!-- BEGIN GENERATED: arp_COND_P_HI -->
-**Window:** COND PRESS / HIGH · **Condition:** `cond_pressure` > 12 kPa (< 26.4 inHg vac) for 5 s · **Latching:** no · **Automatic action:** alarm only
+**Window:** COND PRESS / HIGH · **Condition:** `cond_pressure` > 12 kPa (< 26.4 inHg vac) for 5 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_COND_P_HI -->
 
 Condenser pressure is high (vacuum low).
@@ -376,7 +380,7 @@ Condenser pressure is high (vacuum low).
 ## COND_P_HIHI
 
 <!-- BEGIN GENERATED: arp_COND_P_HIHI -->
-**Window:** COND PRESS / HIGH HIGH · **Condition:** `cond_pressure` > 18 kPa (< 24.6 inHg vac) for 5 s · **Latching:** yes · **Automatic action:** turbine trip
+**Window:** COND PRESS / HIGH HIGH · **Condition:** `cond_pressure` > 18 kPa (< 24.6 inHg vac) for 5 s · **Reads:** the instrument · **Latching:** yes · **Automatic action:** turbine trip
 <!-- END GENERATED: arp_COND_P_HIHI -->
 
 Condenser pressure high-high (vacuum very low): the turbine has tripped.

@@ -28,10 +28,14 @@ interface.
 - **Levels** are relative: drum level to normal water level (NWL), deaerator
   (DA) and hotwell levels to their nominal operating levels. Negative is low.
 - **Sensed values.** Every instrument reading, every controller and every
-  protection condition uses *sensed* values: true value, then any instrument
-  fault, then measurement noise, then clamping to range and rounding to the
-  instrument's resolution. A failed transmitter therefore misleads the
-  controllers and the protection exactly as it misleads the operator.
+  alarm uses *sensed* values: true value, then any instrument fault, then
+  measurement noise, then clamping to range and rounding to the instrument's
+  resolution. A failed transmitter therefore misleads the controllers and the
+  alarms exactly as it misleads the operator. Two exceptions (chapter 04): the
+  drum level trips (LOW LOW, HIGH HIGH) read their own **trip transmitter**,
+  and the drum **safety valve** is self-acting on drum pressure. An instrument
+  fault reaches neither, so a trip can come in while the panel reading looks
+  normal.
 - **Tables marked GENERATED** are produced from the simulator's own data by
   `scripts/gen_manual.py`; a test fails if they fall out of date. The prose
   around them is hand-written from the code; HTML comments name the source

@@ -82,13 +82,19 @@ class Simulator:
         self.t = 0.0
         self.y = self.plant.registry.initial_vector()
         self.disc = Discrete()
-        self.sensors = SensorBank(cfg.get("sensors", {}).get("noise"),
-                                  self.streams, DT)
+        table = load_protection_table(protection_path)
+        self.sensors = SensorBank(
+            cfg.get("sensors", {}).get("noise"), self.streams, DT,
+            protected=tuple(sorted({c.signal for c in table.conditions
+                                    if c.channel == "protection"})))
         self.load_driver = LoadDriver(self.plant.loads,
                                       cfg["loads"].get("noise"), self.streams, DT)
         self.fault_driver = FaultDriver(self.disc, DT)
         self.audit_acc = AuditAccumulator()
-        self.engine = ProtectionEngine(load_protection_table(protection_path))
+        self.engine = ProtectionEngine(table)
+        #: 0.4.1: reason the run ended at a model-envelope exit, else None
+        self.envelope_exit: str | None = None
+        self._truth: dict[str, float] = {}
         self.scenario = scenario
         self._event_idx = 0
         self.rejected: list[RejectedAction] = []
@@ -225,7 +231,7 @@ class Simulator:
 
     def _do_reset(self) -> None:
         assert self.last_obs is not None
-        self.engine.reset(self.t, self.last_obs.values)
+        self.engine.reset(self.t, self.last_obs.values, self._channels())
         latched = [c for c in self.engine.table.conditions
                    if self.engine.states[c.id].latched]
         self.disc.mft = any("mft" in c.actions for c in latched)
@@ -353,7 +359,22 @@ class Simulator:
         truth = self.plant.truth(self.t, self.y, aux, self.disc)
         truth["da_lcv_pos"] = self.commands.lcv_x
         truth["makeup_valve_pos"] = self.commands.mu_x
+        self._truth = truth
         return self.sensors.sample(self.t, truth, noisy=noisy)
+
+    def _channels(self) -> dict[str, dict[str, float]]:
+        """0.4.1: the non-sensed values protection conditions may read (this
+        step's protection transmitters and process values)."""
+        return {"protection": self.sensors.last_protection, "process": self._truth}
+
+    def _end_at_envelope(self, reason: str) -> Observation:
+        """0.4.1: the plant has left the region the models are valid in. The
+        offending state is not accepted (t, y and both hashes stay at the last
+        valid step) and the run ends; step() refuses to continue."""
+        self.envelope_exit = reason
+        obs = replace(self.last_obs, envelope_exit=reason)
+        self.last_obs = obs
+        return obs
 
     def _indications(self) -> dict[str, bool | str]:
         d: dict[str, bool | str] = {}
@@ -398,6 +419,9 @@ class Simulator:
     def step(self, actions: dict | None = None) -> Observation:
         """Advance one step (plan section 3.2 order); returns the observation."""
         assert self.last_obs is not None, "call initialize_steady_state first"
+        if self.envelope_exit is not None:
+            raise RuntimeError("the run ended at a model-envelope exit "
+                               f"({self.envelope_exit}); the state is not valid to continue")
         # 1. scenario events + submitted actions
         self._apply_scenario_events()
         if actions:
@@ -417,13 +441,21 @@ class Simulator:
         if "makeup_valve" in self.disc.stuck:   # 0.4.0 M5b, same rule
             cmds = replace(cmds, mu_x=self.disc.stuck["makeup_valve"])
         self.commands = cmds
-        # 3. integrate
-        y_new, aux = self._rk4()
+        # 3. integrate. 0.4.1: an exception inside the step (a stage evaluated
+        #    outside the property fits) or an accepted state outside the
+        #    physical envelope ends the run at the last valid state.
+        try:
+            y_new, aux = self._rk4()
+        except (ArithmeticError, ValueError) as e:
+            return self._end_at_envelope(f"integration failed: {type(e).__name__}: {e}")
+        why = self.plant.envelope(y_new, aux)
+        if why is not None:
+            return self._end_at_envelope(why)
         self.y = y_new
         self.t += self.dt
         # 4. event layer — protection acts on this step's sensed values (D11)
         sensed = self._sample(aux)
-        fired = self.engine.evaluate(self.t, sensed)
+        fired = self.engine.evaluate(self.t, sensed, self._channels())
         self._apply_protective_actions(fired)
         self._event_layer(aux)
         # 5. observation
@@ -446,9 +478,9 @@ class Simulator:
             assert self.scenario is not None
             until = self.scenario.max_t
         obs = self.last_obs
-        while self.t < until - 0.5 * self.dt:
+        while self.envelope_exit is None and self.t < until - 0.5 * self.dt:
             obs = self.step()
-            if obs.plant_dead:
+            if obs.plant_dead or obs.envelope_exit is not None:
                 break
         return obs
 

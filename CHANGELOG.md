@@ -1,6 +1,101 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 — 2026-11-29
+
+**Upgrade notes (read first).**
+
+- **Behaviour change for runs that reach the safety valve.** The drum safety
+  valve now acts on the process drum pressure (a spring-loaded valve), not on
+  the sensed `drum_pressure`. Any run in which the valve would lift changes
+  slightly. Of the golden scenarios, the two `cp1_trip_unrecovered` entries are
+  re-pinned (8550 → 8554 and 10468 → 10463 steps); the other four are
+  unchanged.
+- **Behaviour change for runs with a drum-level instrument fault.** The
+  `DRUM_LVL_LOLO` and `DRUM_LVL_HIHI` trips read a dedicated protection
+  transmitter, which instrument faults do not reach. Runs without a
+  `drum_level` instrument fault are bit-identical to 0.4.0 on this account.
+- **New run end: model-envelope exit.** A step whose integration raises, or
+  whose accepted state is outside the models' physical envelope, ends the run
+  at the last valid state. `Observation.envelope_exit` and
+  `Simulator.envelope_exit` carry the reason; `run()` stops; a further
+  `step()` raises `RuntimeError`. Consumers that step the simulator themselves
+  must check `obs.envelope_exit` (it is not `plant_dead`).
+- Install from `git+https://github.com/CodeReclaimers/hotwell@v0.4.1`.
+
+**Why.** Benchmark data generation hit `ValueError: math domain error` inside
+a step, and the diagnosis found a class of failure rather than one bug:
+
+- Control, the trips and the safety valve all read the same sensed channel,
+  so a single faulted drum transmitter (level or pressure) could blind its
+  protection.
+  - With a faulted level transmitter the level loop can overfeed for hours
+    while HIHI, reading the same transmitter, stays quiet.
+  - With a frozen pressure transmitter the 0.4.0 safety valve never lifts.
+- Nothing checked the models' physical limits. The drum model would then
+  integrate through impossible states: far more water than the vessel holds,
+  or pressure far above the property fits. Either it ran on silently, or
+  later a stage evaluated the steam fits at p ≤ 0 and raised.
+
+`test_041` reproduces both halves on synthetic cases: the level faults, and
+the frozen pressure transmitter with the 0.4.0 routing as a control.
+
+### Fixed
+
+- **Envelope guard (`Plant.envelope`, `DrumBoiler.envelope`).** It checks:
+  - **Åström–Bell drum:** pressure within the property-fit clamps
+    `[p_min, p_max]` (3.2–11.8 MPa), and the drum neither full nor empty
+    (0 < V_wd + V_sd < V_d, i.e. level within ±1.0 m at the baseline scale);
+  - **two-state drum:** the (p, x) closure is converged and off its clamps;
+  - **condenser pressure** within the low-pressure fits (4.2–476 kPa);
+  - **every state finite.**
+
+  It is pure: no warm start or other state changes, so it is hash-neutral.
+- **Safety valve on process pressure** (`channel: process` in
+  `protection.yaml`).
+- **Drum-level trips on a protection transmitter** (`channel: protection`).
+  `SensorBank` computes, for the `protected` instruments, the fault-free value:
+  the same pipeline and the same noise draw minus the fault stages. It draws
+  nothing extra (I2), and it equals the sensed value whenever no fault is
+  active on the instrument. The `DRUM_LVL_LO`/`HI` alarms stay on the sensed
+  value.
+
+### Added
+
+- `Condition.channel` (`sensed` | `protection` | `process`), validated on
+  load; `ProtectionEngine.evaluate` / `reset` take an optional `channels` dict.
+  Without it every condition reads `sensed`, the 0.4.0 behaviour for direct
+  engine use.
+- `SensorBank(protected=...)`, `SensorBank.last_protection`.
+- `tests/test_041_protection_envelope.py`: protection transmitter equals sensed
+  without a fault (2000 noisy steps); bias and stuck level faults trip HIHI on
+  the protection transmitter; safety valve lifts with a stuck pressure
+  transmitter, with the 0.4.0 routing as control (never lifts, peaks at the
+  fit clamp); drum envelope reasons for both models; envelope exit keeps t and
+  both hashes; an exception inside a step becomes an exit; `run()` stops.
+- The golden-hash test also asserts no envelope exit.
+
+### Changed
+
+- `tests/test_m2_events.py`: `test_t10_protection_acts_on_sensed_not_truth`
+  becomes `test_t10_level_trips_read_the_protection_transmitter`. The
+  −350 mm bias now gives the DRUM LEVEL LOW alarm and no trip. The new
+  `test_t10_sensed_channel_conditions_still_act_on_sensed` shows that
+  conditions without a channel still trip on a biased instrument.
+- Manual (an ablation knob for the benchmark):
+  - chapter 00 "Sensed values" names the two exceptions;
+  - chapter 04 explains the **Reads** column; the generated protection table
+    gains it, and the generated alarm-response headers gain a **Reads:** field;
+  - the DRUM_LVL_LOLO / HIHI / SAFETY_VALVE probable causes and AOP-04 / AOP-07
+    describe the new behaviour.
+
+### Known, not changed (HANDOFF "For future investigation")
+
+- Safety-valve capacity: about 92 kg/s at the lift point. After a turbine trip
+  the dead bus stops all feed, and 80 % firing boils off more than that, so
+  pressure still rises to about 10.8 MPa with the valve open. Benchmark runs
+  with healthy sensors show the same.
+- Other trips still read the panel instrument: overspeed and underfrequency on
+  `frequency`, the NPSH trips, COND_P_HIHI.
 
 ### Documentation (no behaviour change; all hashes unchanged)
 

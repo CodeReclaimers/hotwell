@@ -1,6 +1,8 @@
 """Generic trip/alarm engine: per-condition timers, latching, first-out.
 
-Evaluates table conditions against SENSED values each step. Actions fire once
+Evaluates table conditions against SENSED values each step (0.4.1: or the
+condition's `channel` — the dedicated protection transmitter or the process
+value — when the caller supplies those; see tables.CHANNELS). Actions fire once
 on the activation edge; alarm state machine per condition is
 clear -> active -> (acknowledged) -> clear. Latching conditions stay active
 after the condition clears until an explicit reset. First-out records every
@@ -49,14 +51,28 @@ class ProtectionEngine:
 
     # ------------------------------------------------------------------ step
 
-    def evaluate(self, t: float, sensed: dict[str, float]) -> list[FiredAction]:
-        """Evaluate all conditions at time t; returns actions firing this step."""
+    @staticmethod
+    def _value(c: Condition, sensed: dict[str, float],
+               channels: dict[str, dict[str, float]] | None) -> float:
+        """The value condition `c` reads. Without `channels` every condition
+        reads `sensed` (the pre-0.4.1 behaviour, kept for direct engine use)."""
+        if channels is None or c.channel == "sensed":
+            return sensed[c.signal]
+        return channels[c.channel][c.signal]
+
+    def evaluate(self, t: float, sensed: dict[str, float],
+                 channels: dict[str, dict[str, float]] | None = None) -> list[FiredAction]:
+        """Evaluate all conditions at time t; returns actions firing this step.
+
+        channels: {"protection": {...}, "process": {...}} (0.4.1), the values
+        read by conditions whose `channel` is not "sensed"."""
         fired: list[FiredAction] = []
         for c in self.table.conditions:
             st = self.states[c.id]
-            met = c.met(sensed[c.signal])
+            value = self._value(c, sensed, channels)
+            met = c.met(value)
             if c.reseat is not None:
-                self._hysteresis(c, st, t, sensed[c.signal], met, fired)
+                self._hysteresis(c, st, t, value, met, fired)
                 continue
             if met:
                 if st.met_since is None:
@@ -104,12 +120,14 @@ class ProtectionEngine:
         st.state = ACKED
         return True
 
-    def reset(self, t: float, sensed: dict[str, float]) -> list[str]:
-        """Clear latches whose condition has cleared; returns cleared ids."""
+    def reset(self, t: float, sensed: dict[str, float],
+              channels: dict[str, dict[str, float]] | None = None) -> list[str]:
+        """Clear latches whose condition has cleared (on the channel the
+        condition reads); returns cleared ids."""
         cleared = []
         for c in self.table.conditions:
             st = self.states[c.id]
-            if st.latched and not c.met(sensed[c.signal]):
+            if st.latched and not c.met(self._value(c, sensed, channels)):
                 st.latched = False
                 st.state = CLEAR
                 st.met_since = None

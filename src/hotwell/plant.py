@@ -369,6 +369,24 @@ class Plant:
         p_hyd = rho * G * head * q
         return p.p_motor_rated * (0.25 + 0.75 * p_hyd / self._p_hyd_rated[name])
 
+    #: 0.4.1: condenser pressure range of the low-pressure saturation fits
+    #: (steam_properties family B, 30-150 degC)
+    P_COND_FIT = (4.2e3, 476.0e3)
+
+    def envelope(self, y, aux: Aux) -> str | None:
+        """0.4.1: None while the accepted state is inside the physical envelope
+        the models are valid in; else a short reason. Pure (reads only)."""
+        if not np.all(np.isfinite(y)):
+            return "non-finite state"
+        yl = y.tolist() if isinstance(y, np.ndarray) else list(y)
+        why = self.drum.envelope(yl)
+        if why is not None:
+            return why
+        lo, hi = self.P_COND_FIT
+        if not lo <= aux.p_cond <= hi:
+            return f"condenser pressure outside the property fits ({aux.p_cond:.4g} Pa)"
+        return None
+
     def truth(self, t: float, y, aux: Aux, disc: Discrete) -> dict[str, float]:
         """Assemble the truth value for every instrument in the observation spec."""
         yl = y.tolist() if isinstance(y, np.ndarray) else list(y)

@@ -69,8 +69,10 @@ that doesn't match the steam and feed flows.
    (`loop.drum_level.mode` = manual) and set the FRV (`fw_valve.manual_cmd`) to
    hold feed equal to steam + pegging. Watch the flows rather than the level
    reading.
-3. Remember that protection also uses the sensed level. A failed transmitter
-   can cause a spurious trip, or fail to trip when it should.
+3. The level alarms use the same (failed) reading, but the LOW LOW and HIGH
+   HIGH trips read a separate trip transmitter. A failed panel transmitter
+   cannot cause a spurious level trip or block a real one; a trip with a
+   normal-looking panel level points to the panel transmitter.
 
 ## AOP-05 Valve not following its controller
 
@@ -103,7 +105,9 @@ shed or a trip.
 ## AOP-07 Safety valve lift
 
 **Symptoms:** SAFETY_VALVE, `safety_valve_open`, drum pressure at the lift
-point.
+point. The valve is self-acting on the real drum pressure: if it has lifted
+while the panel pressure reads normal, suspect the drum pressure transmitter,
+and with it the pressure loop's firing demand.
 
 1. Reduce firing: put the drum pressure loop in manual
    (`loop.drum_pressure.mode`) and lower `firing.manual_cmd`.
