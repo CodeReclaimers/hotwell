@@ -224,6 +224,11 @@ class AstromBellDrumParams:
     Geometry/masses are the paper's P16-G16 values and are multiplied by
     `scale` (the steam-flow ratio between our design point and the paper
     plant's estimated full-load steam flow) at construction — see HANDOFF.
+
+    0.5 (D1): the sub-surface steam residence time is T_d = rho_s*V_sd0/q_s
+    with q_s the steam drawn from the drum (1998 report eq. 20), so the
+    constant `t_d` is gone; `vsd0` (V_sd^0 of eq. 18, the steam volume under
+    the surface with no condensation) is typed and the design V_sd derived.
     """
 
     scale: float       # steam-flow ratio [-]
@@ -238,10 +243,22 @@ class AstromBellDrumParams:
     k_friction: float  # downcomer-riser loop friction coefficient [-]
     a_dc: float        # downcomer flow area [m2] (calibrated with k)
     beta: float        # empirical steam-flow distribution parameter [-]
-    t_d: float         # residence time of steam in drum [s]
-    vsd_nom: float     # nominal steam volume under the level [m3], pre-scale
+    vsd0: float        # V_sd^0 [m3], pre-scale: sub-surface steam volume with no condensation
     p_min: float = 3.2e6   # property-fit range guard [Pa]
     p_max: float = 11.8e6
+
+    #: keys of the 0.4.x closure (constant T_d), rejected with a migration hint
+    REMOVED_KEYS = ("t_d", "vsd_nom")
+
+    @classmethod
+    def from_config(cls, d: dict) -> AstromBellDrumParams:
+        old = [k for k in cls.REMOVED_KEYS if k in d]
+        if old:
+            raise ValueError(
+                f"drum.astrom_bell: {', '.join(old)} removed in 0.5 (D1: T_d = rho_s*V_sd0/q_s "
+                "with q_s the steam drawn from the drum); configure vsd0 [m3, pre-scale] "
+                "instead (11.687949 reproduces the 0.4.1 design V_sd 4.6464 m3)")
+        return cls(**d)
 
 
 class AstromBellDrum(DrumBoiler):
@@ -250,7 +267,8 @@ class AstromBellDrum(DrumBoiler):
     States: drum pressure [Pa], total water volume [m3], riser-exit steam
     mass quality [-], steam volume under the liquid level [m3]. Exhibits
     shrink/swell (T9). finalize_design() must be called once after
-    construction to fix V_sd0 and the level reference at the design point.
+    construction to fix the design V_sd (vsd_nom, derived from the typed
+    V_sd0) and the level reference at the design point.
     """
 
     def __init__(self, params: AstromBellDrumParams) -> None:
@@ -266,9 +284,9 @@ class AstromBellDrum(DrumBoiler):
         self.mr = params.m_r * s
         self.md = params.m_d * s
         self.cp = params.cp_metal
-        self.vsd_nom = params.vsd_nom * s
+        self.vsd0 = params.vsd0 * s   # V_sd^0 of eq. (18) [m3]
         # fixed at finalize_design():
-        self.vsd0 = 0.0        # V_sd^0 of eq. (18) [m3]
+        self.vsd_nom = 0.0     # design-point V_sd [m3] (derived, rule B)
         self.ref_below = 0.0   # nominal (V_wd + V_sd) at level 0 [m3]
         self.vwt_nom = 0.0
         self.ar_nom = 0.05
@@ -325,10 +343,12 @@ class AstromBellDrum(DrumBoiler):
 
     def finalize_design(self, p0: float, m_fw: float, q_fire: float,
                         h_fw: float) -> None:
-        """Fix V_sd0 and the level reference from the design-point equilibrium
-        (paper section 4.8): Q = alpha_r*h_c*q_dc solved for alpha_r by
-        bisection; V_sd0 from the V_sd equilibrium with our (very) subcooled
-        feed; level reference = half-full drum below the surface."""
+        """Fix the design V_sd and the level reference from the design-point
+        equilibrium (paper section 4.8): Q = alpha_r*h_c*q_dc solved for
+        alpha_r by bisection; the design V_sd from the row-4 equilibrium
+        q_s*(1 - V_sd/V_sd0) = (h_w - h_fw)/h_c*m_fw with q_s = m_fw at design
+        (rule B: V_sd0 typed, V_sd derived); level reference = half-full drum
+        below the surface."""
         _, rw, rs, hw, hs, drw, drs, _, _, _ = self._props(p0)
         hc = hs - hw
         lo, hi = 1e-4, 0.6
@@ -341,7 +361,11 @@ class AstromBellDrum(DrumBoiler):
                 hi = ar
         self.ar_nom = ar = 0.5 * (lo + hi)
         _, av, _, _ = self._void(ar, rw, rs, drw, drs)
-        self.vsd0 = self.vsd_nom + self.p.t_d * (hw - h_fw) * m_fw / (rs * hc)
+        self.vsd_nom = self.vsd0 * (1.0 - (hw - h_fw) / hc)
+        if not self.vsd_nom > 0.0:
+            raise ValueError(
+                f"drum.astrom_bell: design V_sd = V_sd0*(1 - (h_w - h_fw)/h_c) = "
+                f"{self.vsd_nom:.4g} m3 is not positive: feed too subcooled for this vsd0")
         self.ref_below = 0.5 * self.vd
         vwd_nom = self.ref_below - self.vsd_nom
         self.vwt_nom = vwd_nom + self.vdc + (1.0 - av) * self.vr
@@ -370,7 +394,9 @@ class AstromBellDrum(DrumBoiler):
         """Eq. (24) of the paper, solved sequentially (lower triangular).
         0.4.0 M5b: a water-space liquid leak enters only the GLOBAL mass (r1) and
         energy (r2) balances; the riser (r3) and sub-surface steam (r4) rows are
-        unchanged (valid for a drum/downcomer water-space leak, not a riser leak)."""
+        unchanged (valid for a drum/downcomer water-space leak, not a riser leak).
+        0.5 (D1): row 4 uses T_d = rho_s*V_sd0/q_s with q_s = m_s, so
+        rho_s/T_d*(V_sd0 - V_sd) = m_s*(1 - V_sd/V_sd0)."""
         p = y[self.i_p]
         vwt = y[self.i_vwt]
         ar = y[self.i_ar]
@@ -404,7 +430,7 @@ class AstromBellDrum(DrumBoiler):
         r1 = m_fw - m_s - m_leak
         r2 = q_fire + m_fw * h_fw - m_s * hs - m_leak * h_leak
         r3 = q_fire - ar * hc * qdc
-        r4 = rs / self.p.t_d * (self.vsd0 - vsd) + (h_fw - hw) / hc * m_fw
+        r4 = m_s * (1.0 - vsd / self.vsd0) + (h_fw - hw) / hc * m_fw
 
         det = e11 * e22 - e12 * e21
         dvwt = (e22 * r1 - e12 * r2) / det

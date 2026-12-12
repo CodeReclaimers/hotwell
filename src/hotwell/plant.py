@@ -139,7 +139,7 @@ class Plant:
             self.drum: TwoStateDrum | AstromBellDrum = TwoStateDrum(
                 TwoStateDrumParams(**dr["two_state"]))
         elif model == "astrom_bell":
-            self.drum = AstromBellDrum(AstromBellDrumParams(**dr["astrom_bell"]))
+            self.drum = AstromBellDrum(AstromBellDrumParams.from_config(dr["astrom_bell"]))
         else:
             raise ValueError(f"unknown drum model: {model!r}")
         self.drum.register_states(reg)
@@ -207,7 +207,7 @@ class Plant:
             self.mu_p_atm + self.mu_head - p_c_design) ** 0.5  # [kg/(s*Pa^0.5)]
         self.p_design = p_d
 
-        # design-point flows (used by steady init and the AB drum's V_sd0)
+        # design-point flows (used by steady init and the AB drum's design V_sd)
         if isinstance(self.drum, AstromBellDrum):
             p0, _, _, m_fw_r, q_fire_r = self.design_point()
             self.drum.finalize_design(p0, m_fw_r, q_fire_r, self.deaerator.h_fw)
