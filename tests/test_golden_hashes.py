@@ -45,6 +45,13 @@ scenario with only the safety valve's channel reverted to `sensed`: all six
 state and observation hashes and step counts then equal the 0.4.0 goldens, so
 the protection-transmitter channel (fix 3) and the envelope guard (fix 1) are
 bit-identical here. New values from scripts/golden_hashes.py.
+
+0.5 prototype (D1, closure-economizer study, 2026-12-11): the three
+astrom_bell_3e entries RE-PINNED, deliberately: row 4 of the AB drum now uses
+T_d = rho_s*V_sd0/q_s (steam drawn from the drum), V_sd0 typed (rule B). The
+positivity band / td_max / two envelope reasons left every entry unchanged
+(scripts/golden_hashes.py output identical before and after them). The three
+two_state_1e entries are unchanged. New values from scripts/golden_hashes.py.
 """
 import pytest
 
@@ -73,17 +80,17 @@ GOLDEN = {
         "ac2199cc8b0b51a603464933c78cff344a18a6ff042c2949161f9d40ff5352d4",
         "028653f2de48e94ca50f6500ea6706f5096a78bcbf415648d8855b0e40aac12a"),
     ("astrom_bell_3e", "cp1_trip_unrecovered"): (
-        10463,
-        "44b03e760ddb3329917e64c52e7a7b1951436573be4a0bcec7a94c757e8de993",
-        "691240ed79d4dee66d9f6f4fe415eeb85b5f6739aeba8882bd3ddf5231e3c006"),
+        8901,
+        "f3f6eedb57f95d4e4b08ca5038220c0815d09091c528cff954dbef2acfcd2383",
+        "a90e9c5e3f823462b7e2489d7fbe9307de8f22735b5cd3a8b2a110996aa4df28"),
     ("astrom_bell_3e", "cp1_trip_recovered"): (
         18000,
-        "fc970dbee00475701add99d62730cce6f714918ee8ed5a5bb4e593a6abb43d31",
-        "9a300b5425692c51c3afe597bb9310010b79ffd29bef52007e1db590035821eb"),
+        "29387d2789edd61d1adc182bcc1ec2055bfc4e7106737c4601725ab11d904209",
+        "58845bd2ef48f6dd59a8e2bbaee39735b2c892ec59c76634c5e4b69b47dd3e99"),
     ("astrom_bell_3e", "load_step"): (
         18000,
-        "35aae16396f4cf023be94f07029346b35e87466cc977900833b3273b317b31df",
-        "d6386717605138b006af1e8780707828de4fd257b82a113972287271d6916dcb"),
+        "2b0ed5a597bf3c42b92914cc3fdb89223bfd2778e47230716e64c3d65625a396",
+        "385987116bc97272c42d8d621fab4594b619acd211fe0247ad8376bb96aeb369"),
 }
 
 
