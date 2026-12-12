@@ -589,7 +589,18 @@ class Simulator:
         slow_idx = plant.drum.state_indices() + [
             reg.index(k) for k in ("chest.p", "rotor.omega", "da.M")]
         slow_scale = np.array(plant.drum.deriv_scales() + [1e4, 1e-2, 1.0])
+        # D2: optional components append their own rows after the existing ones
+        # (when absent nothing executes: identical index list and scale array).
+        eco = plant.economizer
+        if eco is not None:
+            slow_idx += eco.state_indices()
+            slow_scale = np.concatenate([slow_scale, eco.deriv_scales()])
         n_slow = len(slow_idx)
+        # every state needs exactly one residual row (4 pump rows + slow rows +
+        # 5 loop/level rows = n states + lcv_x); a missing row would leave an
+        # unwritten np.empty slot below
+        assert 4 + n_slow + 5 == reg.n + 1, (
+            f"steady-state residual has {4 + n_slow + 5} rows for {reg.n + 1} unknowns")
         disc = self.disc
 
         # nondimensionalize the unknowns (state spans + 1.0 for lcv) so hybr's

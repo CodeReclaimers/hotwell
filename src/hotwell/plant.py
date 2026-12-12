@@ -16,6 +16,7 @@ from hotwell import data
 from hotwell import steam_properties as sp
 from hotwell.components.condenser import Condenser, CondenserParams
 from hotwell.components.deaerator import Deaerator, DeaeratorParams
+from hotwell.components.economizer import Economizer, EconomizerParams
 from hotwell.components.drum import (
     AstromBellDrum,
     AstromBellDrumParams,
@@ -100,6 +101,9 @@ class Aux:
     h_makeup: float = 0.0  # [J/kg]
     m_leak: float = 0.0    # [kg/s] drum water-space tube leak (leaves the cycle)
     h_leak: float = 0.0    # [J/kg]
+    # D2 optional economizer (0.0 when absent). q_fire above stays the TOTAL heat.
+    q_eco: float = 0.0     # [W] share of q_fire absorbed by the economizer
+    h_eco: float = 0.0     # [J/kg] economizer outlet = drum feed enthalpy
 
 
 def load_config(path: str | Path | None = None) -> dict:
@@ -148,6 +152,15 @@ class Plant:
                                RotorParams(**cfg["rotor"]), reg)
         self.condenser = Condenser(CondenserParams(**cfg["condenser"]), reg)
         self.deaerator = Deaerator(DeaeratorParams(**cfg["deaerator"]), reg)
+
+        # D2 optional economizer: parsed (validated) whenever the section is
+        # present; built, and its state registered after da.M, only if enabled.
+        self.economizer: Economizer | None = None
+        eco_cfg = cfg.get("economizer")
+        if eco_cfg is not None:
+            eco_p = EconomizerParams.from_config(eco_cfg)
+            if eco_p.enabled:
+                self.economizer = Economizer(eco_p, reg)
 
         ld = cfg["loads"]
         self.loads = Loads(
@@ -292,8 +305,12 @@ class Plant:
             h_leak = sp.h_f(p_drum)
         q_fire = yl[self.firing.i_x] * (self.eta_comb * disc.eta_factor) * self.q_fuel_max
         m_s_total = m_thr + m_peg + m_relief
-        self.drum.derivatives(yl, ydot, drum_out, q_fire, m_fw, da.h_fw, m_s_total,
-                              m_leak, h_leak)
+        q_eco = h_eco = 0.0
+        if self.economizer is None:
+            self.drum.derivatives(yl, ydot, drum_out, q_fire, m_fw, da.h_fw, m_s_total,
+                                  m_leak, h_leak)
+        else:
+            raise NotImplementedError("economizer (D2 P6)")
 
         omega = yl[self.turbine.i_omega]
         omega0 = self.turbine.rp.omega0
@@ -333,6 +350,7 @@ class Plant:
             da_level_rel=da_abs - da.p.level_nominal,
             cond_flow=res_c, feed_flow=res_f,
             m_makeup=m_mu, h_makeup=self.mu_h, m_leak=m_leak, h_leak=h_leak,
+            q_eco=q_eco, h_eco=h_eco,
         )
         return np.asarray(ydot), aux
 
@@ -342,8 +360,10 @@ class Plant:
         """Total tracked water inventory [kg] (drum + hotwell + DA + chest +
         fixed piping holdup)."""
         yl = y.tolist() if isinstance(y, np.ndarray) else list(y)
-        return (self.drum.mass(yl) + yl[self.condenser.i_m] + yl[self.deaerator.i_m]
-                + self.turbine.chest_holdup(yl) + self.piping_holdup)
+        if self.economizer is None:
+            return (self.drum.mass(yl) + yl[self.condenser.i_m] + yl[self.deaerator.i_m]
+                    + self.turbine.chest_holdup(yl) + self.piping_holdup)
+        raise NotImplementedError("economizer (D2 P6)")
 
     def _pump_current(self, name: str, s: float, q: float, head: float,
                       rho: float) -> float:
@@ -382,6 +402,8 @@ class Plant:
         why = self.drum.envelope(yl)
         if why is not None:
             return why
+        if self.economizer is not None:
+            raise NotImplementedError("economizer (D2 P6)")
         lo, hi = self.P_COND_FIT
         if not lo <= aux.p_cond <= hi:
             return f"condenser pressure outside the property fits ({aux.p_cond:.4g} Pa)"

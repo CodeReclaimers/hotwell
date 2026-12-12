@@ -40,6 +40,16 @@ drum:
     td_max: null          # s or null — optional upper bound on T_d (q >= rho_s*V_sd0/td_max)
     vsd_band_frac: 0.05   # - below vsd_band_frac*V_sd0 a falling V_sd is slowed in proportion
 
+economizer:               # D2, optional; feed pumps -> economizer -> drum.
+                          # Absent section or enabled: false = the plant without it.
+                          # Takes the fixed share phi of the firing heat that holds the
+                          # design outlet at every steady load (firing unchanged).
+  enabled: false
+  dh_sub_design: 2.06547e+5  # J/kg below h_f(p_design): outlet 1110.0 kJ/kg, 255.1 C, 40 K approach
+  m_eff: 39554.5          # kg - water-equivalent thermal mass (water + steel*c_steel/c_w);
+                          #      M_eff / m_fw = 454 s at rated flow
+  m_water: 28.0e+3        # kg - water holdup (constant; enters the mass inventory only)
+
 turbine:
   # k_t = P_rated/(x_rated * w_design * p_drum) so the droop law, rated flow,
   # and rated power are exactly consistent: 76.923 kg/s at x=0.85, 8 MPa.
