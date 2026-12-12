@@ -571,6 +571,8 @@ class Simulator:
         y[reg.index("fp1.s")] = 1.0
         y[reg.index("fp2.s")] = 0.0
         plant.drum.steady_init(y, p0, m_fw, q_fire)
+        if plant.economizer is not None:
+            plant.economizer.steady_init(y, m_fw, q_fire, da.h_fw)
         y[reg.index("chest.p")] = p_chest
         y[reg.index("rotor.omega")] = omega0
         y[reg.index("hotwell.M")] = plant.condenser.m_nominal(992.6)

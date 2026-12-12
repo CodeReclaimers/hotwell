@@ -221,9 +221,18 @@ class Plant:
         self.p_design = p_d
 
         # design-point flows (used by steady init and the AB drum's design V_sd)
-        if isinstance(self.drum, AstromBellDrum):
+        if self.economizer is None:
+            if isinstance(self.drum, AstromBellDrum):
+                p0, _, _, m_fw_r, q_fire_r = self.design_point()
+                self.drum.finalize_design(p0, m_fw_r, q_fire_r, self.deaerator.h_fw)
+        else:
+            # D2: the drum is designed for what it receives with the economizer:
+            # heat q_fire - phi*q_fire and feed at the design outlet h_e0.
             p0, _, _, m_fw_r, q_fire_r = self.design_point()
-            self.drum.finalize_design(p0, m_fw_r, q_fire_r, self.deaerator.h_fw)
+            eco = self.economizer
+            eco.finalize_design(p0, self.deaerator.h_fw)
+            if isinstance(self.drum, AstromBellDrum):
+                self.drum.finalize_design(p0, m_fw_r, q_fire_r - eco.phi * q_fire_r, eco.h_e0)
 
     def design_point(self) -> tuple[float, float, float, float, float]:
         """Rated-condition flows at design pressure: (p0 [Pa], m_turb, m_peg,
@@ -310,7 +319,11 @@ class Plant:
             self.drum.derivatives(yl, ydot, drum_out, q_fire, m_fw, da.h_fw, m_s_total,
                                   m_leak, h_leak)
         else:
-            raise NotImplementedError("economizer (D2 P6)")
+            eco = self.economizer
+            q_eco = eco.derivatives(yl, ydot, q_fire, m_fw, da.h_fw)
+            h_eco = yl[eco.i_h]
+            self.drum.derivatives(yl, ydot, drum_out, q_fire - q_eco, m_fw, h_eco, m_s_total,
+                                  m_leak, h_leak)
 
         omega = yl[self.turbine.i_omega]
         omega0 = self.turbine.rp.omega0
@@ -363,7 +376,8 @@ class Plant:
         if self.economizer is None:
             return (self.drum.mass(yl) + yl[self.condenser.i_m] + yl[self.deaerator.i_m]
                     + self.turbine.chest_holdup(yl) + self.piping_holdup)
-        raise NotImplementedError("economizer (D2 P6)")
+        return (self.drum.mass(yl) + yl[self.condenser.i_m] + yl[self.deaerator.i_m]
+                + self.turbine.chest_holdup(yl) + self.piping_holdup + self.economizer.mass())
 
     def _pump_current(self, name: str, s: float, q: float, head: float,
                       rho: float) -> float:
@@ -403,7 +417,9 @@ class Plant:
         if why is not None:
             return why
         if self.economizer is not None:
-            raise NotImplementedError("economizer (D2 P6)")
+            why = self.economizer.envelope(yl, aux.p_drum)
+            if why is not None:
+                return why
         lo, hi = self.P_COND_FIT
         if not lo <= aux.p_cond <= hi:
             return f"condenser pressure outside the property fits ({aux.p_cond:.4g} Pa)"
