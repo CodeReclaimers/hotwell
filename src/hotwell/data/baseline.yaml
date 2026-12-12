@@ -37,6 +37,8 @@ drum:
     vsd0: 11.687949       # m3, pre-scale — V_sd^0 of AB eq. (18), steam volume below the
                           #      surface with no condensation. Gives V_sd 4.6464 m3 (post-scale)
                           #      at design with deaerator feed: 4.6464/(1 - 0.589321)/0.968
+    td_max: null          # s or null — optional upper bound on T_d (q >= rho_s*V_sd0/td_max)
+    vsd_band_frac: 0.05   # - below vsd_band_frac*V_sd0 a falling V_sd is slowed in proportion
 
 turbine:
   # k_t = P_rated/(x_rated * w_design * p_drum) so the droop law, rated flow,

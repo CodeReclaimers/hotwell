@@ -246,6 +246,17 @@ class AstromBellDrumParams:
     vsd0: float        # V_sd^0 [m3], pre-scale: sub-surface steam volume with no condensation
     p_min: float = 3.2e6   # property-fit range guard [Pa]
     p_max: float = 11.8e6
+    td_max: float | None = None  # optional upper bound on T_d [s]: q >= rho_s*V_sd0/td_max
+    vsd_band_frac: float = 0.05  # below vsd_band_frac*V_sd0 a falling V_sd is slowed in proportion
+
+    def __post_init__(self) -> None:
+        if not self.vsd0 > 0.0:
+            raise ValueError(f"drum.astrom_bell.vsd0 must be > 0, got {self.vsd0!r}")
+        if not 0.0 < self.vsd_band_frac < 1.0:
+            raise ValueError("drum.astrom_bell.vsd_band_frac must be in (0, 1), "
+                             f"got {self.vsd_band_frac!r}")
+        if self.td_max is not None and not self.td_max > 0.0:
+            raise ValueError(f"drum.astrom_bell.td_max must be null or > 0, got {self.td_max!r}")
 
     #: keys of the 0.4.x closure (constant T_d), rejected with a migration hint
     REMOVED_KEYS = ("t_d", "vsd_nom")
@@ -285,6 +296,8 @@ class AstromBellDrum(DrumBoiler):
         self.md = params.m_d * s
         self.cp = params.cp_metal
         self.vsd0 = params.vsd0 * s   # V_sd^0 of eq. (18) [m3]
+        self.td_max = params.td_max   # [s] or None (no cap: literal D1)
+        self.vsd_band = params.vsd_band_frac * self.vsd0  # positivity band width [m3]
         # fixed at finalize_design():
         self.vsd_nom = 0.0     # design-point V_sd [m3] (derived, rule B)
         self.ref_below = 0.0   # nominal (V_wd + V_sd) at level 0 [m3]
@@ -395,8 +408,11 @@ class AstromBellDrum(DrumBoiler):
         0.4.0 M5b: a water-space liquid leak enters only the GLOBAL mass (r1) and
         energy (r2) balances; the riser (r3) and sub-surface steam (r4) rows are
         unchanged (valid for a drum/downcomer water-space leak, not a riser leak).
-        0.5 (D1): row 4 uses T_d = rho_s*V_sd0/q_s with q_s = m_s, so
-        rho_s/T_d*(V_sd0 - V_sd) = m_s*(1 - V_sd/V_sd0)."""
+        0.5 (D1): row 4 uses T_d = rho_s*V_sd0/q with q = m_s (or, if td_max is
+        set, max(m_s, rho_s*V_sd0/td_max)), so rho_s/T_d*(V_sd0 - V_sd) =
+        q*(1 - V_sd/V_sd0). Positivity band: a falling V_sd is scaled by
+        clip(V_sd/(vsd_band_frac*V_sd0), 0, 1), continuous in V_sd and in the
+        rate, and inactive at every equilibrium (V_sd >= 4.6 m3 >> band)."""
         p = y[self.i_p]
         vwt = y[self.i_vwt]
         ar = y[self.i_ar]
@@ -430,13 +446,16 @@ class AstromBellDrum(DrumBoiler):
         r1 = m_fw - m_s - m_leak
         r2 = q_fire + m_fw * h_fw - m_s * hs - m_leak * h_leak
         r3 = q_fire - ar * hc * qdc
-        r4 = m_s * (1.0 - vsd / self.vsd0) + (h_fw - hw) / hc * m_fw
+        q = m_s if self.td_max is None else max(m_s, rs * self.vsd0 / self.td_max)
+        r4 = q * (1.0 - vsd / self.vsd0) + (h_fw - hw) / hc * m_fw
 
         det = e11 * e22 - e12 * e21
         dvwt = (e22 * r1 - e12 * r2) / det
         dp = (e11 * r2 - e21 * r1) / det
         dar = (r3 - e32 * dp) / e33
         dvsd = (r4 - e42 * dp - e43 * dar) / e44
+        if dvsd < 0.0:
+            dvsd *= min(1.0, max(0.0, vsd / self.vsd_band))
 
         ydot[self.i_p] = dp
         ydot[self.i_vwt] = dvwt
@@ -448,7 +467,8 @@ class AstromBellDrum(DrumBoiler):
         the properties are frozen, so the equations are no longer the model),
         and the drum neither full nor empty: 0 < V_wd + V_sd < V_d, i.e. the
         level between -ref_below/A_d and (V_d - ref_below)/A_d (+-1.0 m at the
-        baseline scale). Pure: reads y only."""
+        baseline scale). 0.5 (D1): also V_sd >= 0 and V_wd > 0 separately (a
+        positive sum can mask either). Checks only, never alter y. Pure: reads y only."""
         p = y[self.i_p]
         if not self.p.p_min <= p <= self.p.p_max:
             return f"drum pressure outside the property fits ({p:.4g} Pa)"
@@ -461,6 +481,10 @@ class AstromBellDrum(DrumBoiler):
             return "drum full (level above the drum top)"
         if below <= 0.0:
             return "drum empty (level below the drum bottom)"
+        if y[self.i_vsd] < 0.0:
+            return "sub-surface steam volume negative"
+        if below - y[self.i_vsd] <= 0.0:
+            return "no liquid below the surface"
         return None
 
     def mass(self, y: list[float]) -> float:
