@@ -1,13 +1,13 @@
 """Hotwell spill (dump) valve: condensate-pump discharge -> storage tank.
 
 The other half of the hotwell inventory control: the makeup valve (M5b) admits
-water when the hotwell falls below -0.45 m; the spill valve removes it when the
-hotwell rises above +0.45 m. Reverse-acting PI (negative gains) with
+water when the hotwell falls below -0.30 m; the spill valve removes it when the
+hotwell rises above +0.30 m. Reverse-acting PI (negative gains) with
 conditional anti-windup; direct valve (no actuator lag); closed with I = 0 at
 initialisation. Gates:
 
 (a) closed in normal operation (60 MW hold; slow: the 66-36-66 MW cycle);
-(b) overfill by ~3 t of manual makeup: the spill opens, the hotwell settles at
+(b) overfill by ~5 t of manual makeup: the spill opens, the hotwell settles at
     the spill setpoint, the surplus leaves, mass and energy audits close;
 (c) manual mode: wide-open capacity at the design condition; bumpless return;
 (d) no condensate pump running -> no spill flow whatever the command;
@@ -63,7 +63,7 @@ def test_spill_loop_starts_closed_with_zero_integrator():
     print(f"\nspill loop at init: sp {pi.sp:+.3f} m, kp {pi.p.kp}, ki {pi.p.ki}, "
           f"I {pi.integ}, output {pi.output}, cmd {sim.commands.spill_x}; "
           f"hotwell {sim.last_aux.hw_level_rel:+.4f} m; spill flow {sim.last_aux.m_spill}")
-    assert pi.sp == cfg["setpoint"] == 0.45
+    assert pi.sp == cfg["setpoint"] == 0.30
     assert pi.p.kp < 0.0 and pi.p.ki < 0.0
     assert pi.p.anti_windup == "conditional"
     assert pi.integ == 0.0 and pi.output == 0.0
@@ -114,7 +114,7 @@ def test_load_cycle_never_commands_the_spill_valve(fidelity, eco):
 
 # ------------------------------------------------------------ (b) overfill
 
-SURPLUS_KG = 3000.0
+SURPLUS_KG = 5000.0     # 0.31 m of level on 16 m2: to about +0.39 m with no spill
 
 
 def _overfill(fidelity: str, eco: bool, t_end: float = 3600.0):
@@ -181,7 +181,8 @@ def test_overfill_spills_the_surplus_and_settles_at_the_setpoint(fidelity, eco):
     # the spill valve took the level back down: no standing HOTWELL_HI
     assert ("HOTWELL_HI", "active") not in sim.last_obs.alarms
     assert hi_last is None or hi_last < t[-1] - 1200.0
-    # Measured 2026-12-13: -7.5 .. -8.8 mm over the four variants. The loop
+    # Measured 2026-12-13 with the 16 m2 hotwell: -9.1 .. -9.8 mm over the four
+    # variants (-7.5 .. -8.8 mm at 8 m2 with a 3 t surplus). The loop
     # closes BELOW its setpoint: the integrator is frozen at the value it held
     # when the output reached 0, and the level stops at sp - I/|kp|.
     assert abs(lvl_mean - sp) < 0.01
@@ -344,18 +345,18 @@ def test_positive_gain_loops_are_bit_identical_to_the_old_formula(aw, gains):
 
 
 def test_negative_gain_loop_does_not_wind_up_while_closed():
-    """Four hours closed with the level 0.31 m BELOW the spill setpoint, then the
+    """Four hours closed with the level 0.23 m BELOW the spill setpoint, then the
     level crosses it: the valve opens on the first step. The pre-spill
     conditional rule (freeze only for e < 0 at lo) would have integrated
-    ki*e*t = -0.044*0.31*14400 s and kept the valve shut for a long time."""
+    ki*e*t = -0.088*0.23*14400 s and kept the valve shut for a long time."""
     cfg = load_config()["control"]["hotwell_spill"]
     params = PIParams(kp=cfg["kp"], ki=cfg["ki"], lo=cfg["lo"], hi=cfg["hi"],
                       t_track=cfg["t_track"], anti_windup=cfg["anti_windup"])
     new, old = PI(params, cfg["setpoint"]), PI(params, cfg["setpoint"])
     dt, n = 0.05, int(4 * 3600 / 0.05)
     for _ in range(n):
-        new.update(0.14, dt)
-        _old_update(old, 0.14, dt)
+        new.update(0.07, dt)
+        _old_update(old, 0.07, dt)
     pv_cross = cfg["setpoint"] + 0.01
     u_new = new.update(pv_cross, dt)
     u_old = _old_update(old, pv_cross, dt)
@@ -363,7 +364,7 @@ def test_negative_gain_loop_does_not_wind_up_while_closed():
     # high: u_raw = kp*e + I reaches 0 after -(kp*e + I)/(ki*e) seconds
     e = cfg["setpoint"] - pv_cross
     t_shut = -(cfg["kp"] * e + old.integ) / (cfg["ki"] * e)
-    print(f"\nafter 4 h at +0.14 m (sp {cfg['setpoint']:+.2f}): new I {new.integ}, "
+    print(f"\nafter 4 h at +0.07 m (sp {cfg['setpoint']:+.2f}): new I {new.integ}, "
           f"old-rule I {old.integ:.2f}")
     print(f"level steps to {pv_cross:+.2f} m: new output {u_new:.4f} on the first step "
           f"(kp*e = {-cfg['kp'] * 0.01:.4f}); old rule {u_old}, shut for another "

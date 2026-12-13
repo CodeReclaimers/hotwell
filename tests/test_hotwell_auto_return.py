@@ -20,8 +20,8 @@ from hotwell.plant import load_config
 from hotwell.simulator import Simulator
 
 DT = 0.05
-MAKEUP = dict(kp=13.0, ki=0.044, sp=-0.45)     # opens BELOW its setpoint
-SPILL = dict(kp=-13.0, ki=-0.044, sp=0.45)     # opens ABOVE its setpoint
+MAKEUP = dict(kp=26.0, ki=0.088, sp=-0.30)     # opens BELOW its setpoint
+SPILL = dict(kp=-26.0, ki=-0.088, sp=0.30)     # opens ABOVE its setpoint
 
 
 def _pi(kp, ki, sp, aw="conditional") -> PI:
@@ -49,8 +49,8 @@ def _opening_pv(pi: PI, pv0: float, direction: float) -> float:
 # ----------------------------------------------------------------- PI in isolation
 
 @pytest.mark.parametrize("name,loop,pv_band,direction", [
-    ("makeup", MAKEUP, 0.14, -1.0),
-    ("spill", SPILL, 0.14, +1.0),
+    ("makeup", MAKEUP, 0.07, -1.0),
+    ("spill", SPILL, 0.07, +1.0),
 ])
 def test_shut_by_hand_inside_the_band_then_auto_opens_at_the_setpoint(name, loop, pv_band, direction):
     pi = _pi(**loop)
@@ -85,7 +85,7 @@ def test_shut_by_hand_where_auto_wants_it_open_stays_bumpless(name, loop, pv):
 
 
 @pytest.mark.parametrize("name,loop,pv", [
-    ("makeup", MAKEUP, -0.60),     # kp*e = +1.95 >= hi
+    ("makeup", MAKEUP, -0.60),     # kp*e = +7.8 >= hi
     ("spill", SPILL, 0.60),
 ])
 def test_held_wide_open_by_hand_where_p_alone_saturates_returns_with_zero_integrator(name, loop, pv):
@@ -103,7 +103,7 @@ def test_held_wide_open_by_hand_where_p_alone_saturates_returns_with_zero_integr
 def test_mid_range_manual_output_still_tracks(name, loop):
     """Not at a limit: the bumpless tracking is untouched (I = u - kp*e)."""
     pi = _pi(**loop)
-    pv = 0.14
+    pv = 0.07
     _manual(pi, 0.5, pv)
     e = loop["sp"] - pv
     i_ret = pi.integ
@@ -117,9 +117,9 @@ def test_mid_range_manual_output_still_tracks(name, loop):
 def test_backcalc_loops_keep_plain_tracking_at_a_limit():
     """The rule is for "conditional" loops only; the other loops are unchanged."""
     pi = _pi(aw="backcalc", **MAKEUP)
-    _manual(pi, 0.0, 0.14)
-    e = MAKEUP["sp"] - 0.14
-    print(f"\nbackcalc: manual at 0 with level +0.14 m; I {pi.integ:+.4f} "
+    _manual(pi, 0.0, 0.07)
+    e = MAKEUP["sp"] - 0.07
+    print(f"\nbackcalc: manual at 0 with level +0.07 m; I {pi.integ:+.4f} "
           f"(tracking value {-MAKEUP['kp'] * e:+.4f})")
     assert pi.integ == pytest.approx(-MAKEUP["kp"] * e, abs=1e-12)
 

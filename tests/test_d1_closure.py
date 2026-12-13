@@ -223,12 +223,13 @@ def test_envelope_reasons_for_vsd_and_vwd(steady_3e):
 # about 2e-6 of span (step counts unchanged), and turbine_trip once more for
 # exact timekeeping: the low-low level trip delay took one step too many, so
 # the run is 742 steps where it was 743. Re-pinned again for the mid-band
-# hotwell start (+0.14 m), step counts unchanged.
+# hotwell start (+0.14 m), and for the 16 m2 hotwell (start +0.07 m), step
+# counts unchanged both times.
 TWO_STATE_PINS = {
     "turbine_trip": ({"trips.manual_turbine": True}, 742,
-                     "c221abafd62d6aaf140768453714954d1173b9fcc52129abc60d16187ae1fae8"),
+                     "4b749e53514a9aeb7b5a06f4455dd02ba4b92712169f848cc7d0c48ed6375359"),
     "nonvital_shed": ({"loads.nonvital.connect": False}, 2400,
-                      "5bdf7c394407fbd5a04379eb6c69ff72fc6a81817423a05cb53ed60249dc7e6d"),
+                      "9342b1cbb469f79d3e0919897e06a4db7ba988fa907861e77bca6195d7ade229"),
 }
 
 

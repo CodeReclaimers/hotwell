@@ -179,9 +179,9 @@ The step is **+6.83 MW** (non-vital demand 47.17 → 54 MW; see Known issues).
 | ∂w/∂p_cond | −11.026 J/kg/Pa = **−1.414 %/kPa** = −4.787 %/inHg |
 | ∂w/∂p_drum | +4918.579 J/kg/MPa = +0.631 %/MPa |
 
-Sizing-rule compliance (phase 1, unchanged): DA working inventory ≈6.9 t ≈ 79 s of
-rated feed (rule ≥60 s). Hotwell ±0.5 m band ≈4.0 t ≈ 52 s of condensate (rule
-≥45 s). Drum NWL to LOLO ≈3.47 t ≈ 45 s of steam with feed lost (rule 25–60 s).
+Sizing-rule compliance: DA working inventory ≈6.9 t ≈ 79 s of
+rated feed (rule ≥60 s). Hotwell 0.5 m of level ≈7.9 t ≈ 103 s of condensate (rule
+≥45 s; 16 m², sized for the load swing, was 8 m² ≈ 52 s). Drum NWL to LOLO ≈3.47 t ≈ 45 s of steam with feed lost (rule 25–60 s).
 
 ## Parameter / tuning decisions and rationale
 
@@ -195,8 +195,9 @@ All values are in `src/hotwell/data/baseline.yaml` unless noted.
 - **Drum pressure PI** kp 1.8e-7 1/Pa, ki 3e-9 (~12 s): tight enough that losing the
   10.2 kg/s pegging draw on a CP trip peaks at DRUM_P_HI, not the safety valve.
 - **DA level PI** kp 1.5, ki 0.025.
-- **Hotwell level PI (M5b)** setpoint −0.45 m (the hotwell starts at +0.14 m and
-  rides the load swing above it; −0.15 m through 0.4.1), kp 13, ki 0.044,
+- **Hotwell level PI (M5b)** setpoint −0.30 m (the hotwell starts at +0.07 m and
+  rides the load swing above it; −0.15 m through 0.4.1), kp 26, ki 0.088
+  (13 and 0.044 with the 8 m² hotwell through 0.4.1),
   `anti_windup: conditional`, I = 0 at init (D26). It sits exactly closed in normal
   operation.
 - **Governor** pure droop R = 0.05, x_cmd scaled by x_rated = 0.85 (D6).

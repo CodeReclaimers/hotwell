@@ -107,10 +107,10 @@ standby pump runs only when an operator starts it.
 | Condenser duty | 139.6 MW |  |
 | Deaerator pressure (fixed) | 150 kPa abs | 7.1 psig |
 | Turbine specific work / derived efficiency | 780.0 kJ/kg / 0.7991 |  |
-| Throttle / feed reg valve / firing / DA LCV position | 0.8500 / 0.5528 / 0.8009 / 0.5963 |  |
+| Throttle / feed reg valve / firing / DA LCV position | 0.8500 / 0.5528 / 0.8009 / 0.5981 |  |
 | FP-1 NPSH margin | 2.70 m | 8.8 ft |
-| CP-1 NPSH margin | 1.14 m | 3.8 ft |
-| Total water inventory | 28.92 t |  |
+| CP-1 NPSH margin | 1.07 m | 3.5 ft |
+| Total water inventory | 36.86 t |  |
 <!-- END GENERATED: design_point -->
 
 ## Equipment data
@@ -121,7 +121,7 @@ standby pump runs only when an operator starts it.
 | Feed pumps (FP-1, FP-2), 2 x 100 % | 0.0916 m³/s service; shutoff head 1117 m; 962 m at service flow; motor 1000 kW; rated current 400 A |
 | Turbine | throttle k_t 1.1312e-05 kg/(s·Pa), rated position 0.85, specific work 780 kJ/kg at design, steam chest lag 0.4 s |
 | Generator / rotor | 75 MVA, H = 4.0 s, 60 Hz, 2-pole (3600 rpm) |
-| Condenser / hotwell | 5.5 kPa at zero exhaust + 1.5 kPa at rated exhaust; hotwell area 8.0 m², nominal level 1.0 m above bottom, 3.0 m above CP suction |
+| Condenser / hotwell | 5.5 kPa at zero exhaust + 1.5 kPa at rated exhaust; hotwell area 16.0 m², nominal level 1.0 m above bottom, 3.0 m above CP suction |
 | Deaerator | fixed 150 kPa abs; area 3.0 m², nominal level 2.5 m, 11.0 m above FP suction |
 | Drum (two-state model) | 28.0 m³ total, 14.0 m³ liquid at NWL, waterplane 16.0 m² |
 | Firing | 280 MW fuel at 100 %, combustion efficiency 0.89 |

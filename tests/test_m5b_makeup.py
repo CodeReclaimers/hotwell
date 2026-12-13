@@ -110,11 +110,11 @@ def test_g3_stuck_closed_makeup_plus_leak_trips_cp_on_suction():
     with level (1.00 m at rated), so it loses 0.75 m x rhoA_hotwell of inventory
     at the leak rate (evaluated at the actual drum pressure)."""
     sim = _sim([ScenarioEvent(5.0, "actuator_stuck", {"target": "makeup_valve"}),
-                ScenarioEvent(10.0, "tube_leak", {"m_dot_design": 1.0})], max_t=9000.0)
+                ScenarioEvent(10.0, "tube_leak", {"m_dot_design": 1.0})], max_t=14000.0)
     rho_a = 992.0 * sim.cfg["condenser"]["a_hotwell"]
     seen = {}
     m0 = sim.last_obs.values["cp1_npsh_margin"]
-    while sim.t < 9000.0 and not sim.engine.first_out:
+    while sim.t < 14000.0 and not sim.engine.first_out:
         obs = sim.step()
         for aid, _ in obs.alarms:
             seen.setdefault(aid, round(sim.t, 1))

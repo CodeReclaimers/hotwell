@@ -71,12 +71,15 @@ condenser:
   p0: 5.5e+3              # Pa — condenser pressure at zero exhaust
   p_load_slope: 1.5e+3    # Pa — added at rated exhaust (7 kPa total at rated)
   m_exh_rated: 76.923     # kg/s
-  a_hotwell: 8.0          # m2
-  hw_level_nominal: 1.0   # m above hotwell bottom (>= 45 s of rated condensate in band)
+  a_hotwell: 16.0         # m2 — sized for the load swing: the Astrom-Bell drum circuit
+                          #   moves about 5.9 t between 36 and 66 MW, 0.37 m of level here
+                          #   (it was 8 m2, from the 45 s rule alone, and swung 0.74 m)
+  hw_level_nominal: 1.0   # m above hotwell bottom (0.5 m of level = 7.9 t = 103 s of
+                          #   rated condensate; rule >= 45 s)
   z_hw: 3.0               # m — hotwell bottom above CP suction
-  hw_level_init: 0.14     # m above nominal — the plant starts mid-band: the drum circuit
+  hw_level_init: 0.07     # m above nominal — the plant starts mid-band: the drum circuit
                           #   holds more water at low load, so over 36-66 MW the hotwell
-                          #   swings about -0.53..+0.26 m around its full-load level
+                          #   swings about -0.27..+0.13 m around its starting level
 
 deaerator:
   p_da: 0.15e+6           # Pa — fixed operating pressure (Tsat ~ 111.4 degC)
@@ -222,27 +225,28 @@ control:
     t_track: 20.0
   hotwell_level:          # 0.4.0 M5b. PV: sensed hotwell level rel [m]; output: makeup valve
     # Setpoint below the bottom of the normal load swing, so makeup acts only on
-    # a loss. The plant starts at condenser.hw_level_init (+0.14 m); over
-    # 36-66 MW with 5-minute ramps the Astrom-Bell hotwell runs -0.39..+0.40 m
+    # a loss. The plant starts at condenser.hw_level_init (+0.07 m); over
+    # 36-66 MW with 5-minute ramps the Astrom-Bell hotwell runs about -0.20..+0.20 m
     # (the drum circuit holds about 2.2 t more water at 36 MW than at 60 MW).
     # Water admitted stays until the hotwell rises above the spill setpoint
     # (hotwell_spill below; until then this was makeup-only with no reject path).
-    # Integrator plant ~1.26e-3 (m/s)/unit (10 kg/s / 7.9 t/m): ~60 s loop, Ti 300 s.
-    setpoint: -0.45
-    kp: 13.0
-    ki: 0.044
+    # Integrator plant ~0.63e-3 (m/s)/unit (10 kg/s / 15.9 t/m): ~60 s loop, Ti 300 s.
+    # (Gains doubled with the hotwell area, 8 -> 16 m2: same loop gain.)
+    setpoint: -0.30
+    kp: 26.0
+    ki: 0.088
     lo: 0.0
     hi: 1.0
     t_track: 15.0         # unused with conditional anti-windup
     anti_windup: conditional  # it normally sits closed; see control/pid.py
   hotwell_spill:          # PV: sensed hotwell level rel [m]; output: spill valve
     # Reverse-acting (negative gains): opens as the level rises above the
-    # setpoint, which sits above the top of the normal load swing (+0.40 m
-    # Astrom-Bell over 36-66 MW, see hotwell_level) and below HOTWELL_HI (+0.5 m),
-    # so it acts only on a surplus. Gains mirror the makeup loop in magnitude.
-    setpoint: 0.45
-    kp: -13.0
-    ki: -0.044
+    # setpoint, which sits above the top of the normal load swing (about +0.20 m
+    # Astrom-Bell over 36-66 MW, see hotwell_level) and 0.2 m below HOTWELL_HI
+    # (+0.5 m), so it acts only on a surplus. Gains mirror the makeup loop.
+    setpoint: 0.30
+    kp: -26.0
+    ki: -0.088
     lo: 0.0
     hi: 1.0
     t_track: 15.0         # unused with conditional anti-windup

@@ -53,6 +53,9 @@ positivity band / td_max / two envelope reasons left every entry unchanged
 (scripts/golden_hashes.py output identical before and after them). The three
 two_state_1e entries are unchanged. New values from scripts/golden_hashes.py.
 
+Hotwell area 8 -> 16 m2, start +0.07 m, valve setpoints -/+0.30 m, loop gains
+doubled (2026-12-13): all twelve hashes re-pinned, step counts unchanged.
+
 Hotwell spill valve (closure-economizer study, 2026-12-13): observation goldens
 RE-PINNED, OBSERVATION_SPEC grew by 2 instruments (spill_flow,
 spill_valve_pos). All six STATE goldens and step counts are unchanged
@@ -75,28 +78,28 @@ FIDELITIES = {
 GOLDEN = {
     ("two_state_1e", "cp1_trip_unrecovered"): (
         8555,
-        "0d5f512c7dbe79145bd044f64da838434dcb6f167659cc081e50807d091eee2f",
-        "431214fd781b81066fdc05f53c848ce84066b85470175910f0823cae0d367aaa"),
+        "be63f296542e5c4620a8a0531e12c232ae3d001cd1b395c66dd1930be8ecd7c3",
+        "3726160f769fa576c0f0b28046bf29f51f6f42abb37ec1b761f2cad73d42ac5e"),
     ("two_state_1e", "cp1_trip_recovered"): (
         18000,
-        "9d8011518e5af9ff01b36ce18b51d3e3eec4d39170519404a7a41a2e72c81a68",
-        "c6089ab4b54f8a66b53d7c245e01d9a1a438d910852191b10093b2fc10b17d80"),
+        "6aa37010cfb2638fefa8281f3ce8f7ea5525790810bff286721a177546d8142f",
+        "45a8fb955da1896b0e4f3116cf0cf4ebf231449456aacc4d03f09995f762d048"),
     ("two_state_1e", "load_step"): (
         18000,
-        "09a68f848d5cb498e7908c127348c015b53779377b7df967c53b288ced1d4ac2",
-        "7faf23ebee5c83702f7a7f3e1c70aa15950509c3612606b50fc6e67d49560eb3"),
+        "857328c0b6a16fc1416903ebb0cf17b11077c51ba1e619c137e8e10cb7fb04b1",
+        "4ddcb25030bb51d2ded5b0367279acb90c491a4ba7c01a87bd99f2bd724f4bc6"),
     ("astrom_bell_3e", "cp1_trip_unrecovered"): (
         8901,
-        "e4af10921cc2efd9ec45a5e2da28046108761029ebdb312b41e7b0d9e88c30f8",
-        "c3d64a3aaa047a145bbcec84b74d14261d45982f39251d68d6d5bafa66ec6ad4"),
+        "793fab94e6b9eabe9b8a07f2bb30408c5a708309ca22a177aa45efcf73f272db",
+        "36696337c9144e7d26abd12aedbcd70404cb5c927ff91f44adc27de273089235"),
     ("astrom_bell_3e", "cp1_trip_recovered"): (
         18000,
-        "9c2df3dbc39f5cec20c181d5b42a69ee2e8031a5b213c509e2d2fc8e0f1216d3",
-        "b6a9b00775ba4ef34192cc2f12d49a48c932a3455f0e1bcdf141432006271362"),
+        "979c7e2f081dfd028d9112319c35568992f17808c7ba3dee199daba16a43e6af",
+        "e7980891017f4134208ecd363ad7240c3603937aa4c8929061b9d76a6ea3f61b"),
     ("astrom_bell_3e", "load_step"): (
         18000,
-        "fcff26703c9fa9f80d6637ae674778ed99f8c2bb1212f79852093990b7e07ec6",
-        "da2f279be90f857b62aace6b50aa473da88ae163ec955d532f911731ba4f5c65"),
+        "55f3177021bad2b1298f27db76d7299c4ddba45df87bf43523dc733a6c1aeb24",
+        "7997892b8b27dc20cf8217f4bd155431236d27ec306adf42732ba4e2a5ab40ea"),
 }
 
 

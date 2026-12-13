@@ -127,7 +127,7 @@ for the load.
    valve lamp first.
 2. If the safety valve is shut, the loss is a leak. Estimate its rate from the
    makeup flow (or, before makeup starts, from the hotwell trend: about
-   8 t of water per metre of hotwell level).
+   16 t of water per metre of hotwell level).
    <!-- src: src/hotwell/data/baseline.yaml (condenser.a_hotwell) -->
 3. If makeup is **not** flowing while the hotwell keeps falling (makeup valve
    not following its controller, AOP-05), the condensate pumps will lose
