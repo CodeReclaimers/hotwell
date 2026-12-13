@@ -19,7 +19,7 @@ import hashlib
 from dataclasses import replace
 
 import numpy as np
-from scipy.optimize import root
+from scipy.optimize import brentq, root
 
 from hotwell import data
 from hotwell.actions import check_schema
@@ -532,9 +532,8 @@ class Simulator:
         # (running pump motors, 0.3.0) is part of it, so the abstract blocks
         # absorb the remainder — that keeps the droop equilibrium exactly at
         # f0 with load_ref = load_w, and mw_out reading load_mw at t = 0.
-        # The pump draw depends on the solved flows, so the blocks are set by
-        # fixed-point iteration around the root solve below (2 passes reach
-        # sub-watt agreement; the dependence through the flows is weak).
+        # The pump draw depends on the solved flows, so the block power is an
+        # unknown of the root solve below.
         def set_blocks(p_station_service: float) -> None:
             p_blocks = load_w - p_station_service
             plant.loads.vital.p0 = vf_frac * p_blocks
@@ -578,7 +577,7 @@ class Simulator:
         y[reg.index("hotwell.M")] = plant.condenser.m_nominal(992.6)
         y[reg.index("da.M")] = da.m_nominal()
 
-        # --- scipy root polish: unknowns = 13 states + lcv_x
+        # --- scipy root polish: unknowns = states + lcv_x + block power
         i_fw = reg.index("fw_valve.x")
         i_thr = reg.index("throttle.x")
         i_fir = reg.index("firing.x")
@@ -598,25 +597,35 @@ class Simulator:
             slow_idx += eco.state_indices()
             slow_scale = np.concatenate([slow_scale, eco.deriv_scales()])
         n_slow = len(slow_idx)
-        # every state needs exactly one residual row (4 pump rows + slow rows +
-        # 5 loop/level rows = n states + lcv_x); a missing row would leave an
-        # unwritten np.empty slot below
-        assert 4 + n_slow + 5 == reg.n + 1, (
-            f"steady-state residual has {4 + n_slow + 5} rows for {reg.n + 1} unknowns")
+        # every unknown needs exactly one residual row (4 pump rows + slow rows +
+        # 5 loop/level rows + 1 block-power row = n states + lcv_x + P_b); a
+        # missing row would leave an unwritten np.empty slot below
+        assert 4 + n_slow + 6 == reg.n + 2, (
+            f"steady-state residual has {4 + n_slow + 6} rows for {reg.n + 2} unknowns")
         disc = self.disc
 
-        # nondimensionalize the unknowns (state spans + 1.0 for lcv) so hybr's
-        # finite-difference steps are sensible across 8 orders of magnitude
-        u_char = np.concatenate([reg.spans(), [1.0]])
+        # nondimensionalize the unknowns (state spans, 1.0 for lcv, 1 MW for
+        # the block power) so hybr's finite-difference steps are sensible
+        # across 8 orders of magnitude
+        u_char = np.concatenate([reg.spans(), [1.0, 1.0e6]])
 
+        # ONE joint solve. The power of the abstract load blocks, P_b, is an
+        # unknown with its own row P_b = load - station service, so the blocks
+        # are consistent with the solved flows by construction. (Until 0.5 the
+        # blocks were set by a fixed-point loop around up to six warm-started
+        # solves; a later pass could step into a flat region of the residual
+        # and stall, and whether it did depended on round-off, so the loads at
+        # which initialisation failed moved with any change to the plant.)
         def residual(u_scaled: np.ndarray) -> np.ndarray:
             u = u_scaled * u_char
             yy = u[:reg.n]
             lcv = u[reg.n]
+            p_b = u[reg.n + 1]
+            set_blocks(load_w - p_b)   # set_blocks takes the station service
             cmds = Commands(fw_cmd=yy[i_fw], throttle_cmd=yy[i_thr],
                             firing_cmd=yy[i_fir], lcv_x=lcv)
             ydot, aux = plant.deriv(yy, cmds, disc)
-            r = np.empty(reg.n + 1)
+            r = np.empty(reg.n + 2)
             r[0:4] = ydot[pump_idx]
             r[4:4 + n_slow] = ydot[slow_idx] / slow_scale
             k = 4 + n_slow
@@ -625,43 +634,54 @@ class Simulator:
             r[k + 2] = aux.drum_level / 1e-3
             r[k + 3] = aux.da_level_rel / 1e-3
             r[k + 4] = (yy[i_omega] - omega0) / 1e-3
+            r[k + 5] = (p_b - (load_w - aux.p_station_service)) / 1e3
             return r
 
-        # n+1 unknowns (states + lcv_x) / n+1 residuals: the three actuator
-        # derivative rows are degenerate (cmd := position) and are replaced by
-        # the loop-equilibrium conditions in the last five rows.
-        u0 = np.concatenate([y, [0.6]])
-        u_start = u0 / u_char
-        for _pass in range(6):
-            sol = root(residual, u_start, method="hybr",
-                       options={"xtol": 1e-13})
-            # hybr reports "not making good progress" when warm-started at an
-            # already-converged point (later fixed-point passes) — and its
-            # exact trajectory there depends on the path-solve warm-start
-            # caches, so the flag is not reproducible. Judge each solve by the
-            # residual it reached; the authoritative equilibrium check on the
-            # final state is below.
-            if not sol.success and float(np.max(np.abs(sol.fun))) > 1e-6:
-                raise RuntimeError(f"steady-state root failed: {sol.message}")
-            u_start = sol.x
-            u_sol = sol.x * u_char
-            # Recompute station service at the solved flows and re-anchor the
-            # blocks; warm-started re-solve. The dependence of the pump draw
-            # on the block setting is weak (through the solved flows, ~1/80
-            # per pass), so this contracts fast: 1 MW -> 13 kW -> 0.2 kW.
-            yy = u_sol[:reg.n]
-            cmds_p = Commands(fw_cmd=yy[i_fw], throttle_cmd=yy[i_thr],
-                              firing_cmd=yy[i_fir], lcv_x=float(u_sol[reg.n]))
-            _, aux_p = plant.deriv(yy, cmds_p, disc)
-            p_blocks_now = plant.loads.vital.p0 + plant.loads.nonvital.p0
-            # 1 kW agreement: invisible at the 0.1 MW display resolution and
-            # a sub-microhertz droop offset. Break BEFORE re-anchoring, so the
-            # returned state is an exact equilibrium of the blocks as set.
-            if abs((load_w - aux_p.p_station_service) - p_blocks_now) < 1e3:
-                break
-            set_blocks(aux_p.p_station_service)
-        else:
-            raise RuntimeError("station-service fixed point did not converge")
+        # n+2 unknowns (states + lcv_x + P_b) / n+2 residuals: the three
+        # actuator derivative rows are degenerate (cmd := position) and are
+        # replaced by the loop-equilibrium conditions in the last rows.
+        # Starting block power: load minus the station service at the
+        # analytic guess.
+        #
+        # Valve positions of the starting point: the feed valve and the
+        # deaerator level valve are each solved (bracketed, the flow is
+        # monotone in the position) for the flow the analytic construction
+        # wants. A fixed 0.6 at every load put the start far enough from the
+        # root at low load that hybr's first step could reach a negative
+        # position, where the valve flow is clamped and the residual is flat.
+        def _valve_for(flow_of_x, target: float, what: str) -> float:
+            if flow_of_x(1.0) < target:
+                raise RuntimeError(
+                    f"steady-state init: {what} wide open passes "
+                    f"{flow_of_x(1.0):.2f} kg/s, less than the {target:.2f} kg/s "
+                    f"needed at {load_mw:g} MW")
+            return float(brentq(lambda x: flow_of_x(x) - target, 1e-3, 1.0,
+                                xtol=1e-12))
+
+        def _fw_flow(x: float) -> float:
+            y[i_fw] = x
+            return plant.deriv(y, Commands(fw_cmd=x, throttle_cmd=y[i_thr],
+                                           firing_cmd=y[i_fir], lcv_x=0.6), disc)[1].m_fw
+
+        y[i_fw] = _valve_for(_fw_flow, m_fw, "feed valve")
+
+        def _cond_flow(x: float) -> float:
+            return plant.deriv(y, Commands(fw_cmd=y[i_fw], throttle_cmd=y[i_thr],
+                                           firing_cmd=y[i_fir], lcv_x=x), disc)[1].m_cond
+
+        lcv0 = _valve_for(_cond_flow, m_turb, "deaerator level valve")
+        _, aux0 = plant.deriv(y, Commands(fw_cmd=y[i_fw], throttle_cmd=y[i_thr],
+                                          firing_cmd=y[i_fir], lcv_x=lcv0), disc)
+        u0 = np.concatenate([y, [lcv0, load_w - aux0.p_station_service]])
+        sol = root(residual, u0 / u_char, method="hybr", options={"xtol": 1e-13})
+        # hybr's own success flag is not the criterion (it reports "not making
+        # good progress" at an already-converged point); judge the solve by
+        # the residual it reached. The authoritative equilibrium check on the
+        # final state is below.
+        if not sol.success and float(np.max(np.abs(sol.fun))) > 1e-6:
+            raise RuntimeError(f"steady-state root failed: {sol.message}")
+        u_sol = sol.x * u_char
+        set_blocks(load_w - float(u_sol[reg.n + 1]))
         self.y = u_sol[:reg.n].copy()
         lcv_x = float(u_sol[reg.n])
 

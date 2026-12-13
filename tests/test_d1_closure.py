@@ -216,14 +216,16 @@ def test_envelope_reasons_for_vsd_and_vwd(steady_3e):
 
 # ------------------------------------------------------ two_state untouched
 
-# state hashes computed on the unmodified 0.4.1 tree (1077af5) by
-# closure-economizer/proto/aux/pin_two_state.py: 60 MW, seed 0, action at the
-# first step, run to 120 s or plant death.
+# state hashes of the two_state plant: 60 MW, seed 0, action at the first step,
+# run to 120 s or plant death. They were first computed on the unmodified 0.4.1
+# tree (1077af5) and the D1 closure left them bit-identical; they were re-pinned
+# once for the joint steady-state solve, which moves every initial state by
+# about 2e-6 of span (step counts unchanged).
 TWO_STATE_PINS = {
     "turbine_trip": ({"trips.manual_turbine": True}, 743,
-                     "9369f0faddb7ef5940af2003fb9018906cb77bcc954f8aa9acb0835f2aaf2661"),
+                     "320ad030b311ff4bde6cbac0d33ab46ab3513b7a145a4da24979288f57516b60"),
     "nonvital_shed": ({"loads.nonvital.connect": False}, 2400,
-                      "f95b2f6ad5879a332b489171e6a2088a68b1fe705dd8d825673634dd918cd235"),
+                      "1f779223667a7755f0cee5cf64f9ff34f0e63b739858dee9ebf4d0934e31d9f4"),
 }
 
 

@@ -68,29 +68,29 @@ FIDELITIES = {
 # (fidelity, scenario) -> (steps, state_history_hash, observation_hash)
 GOLDEN = {
     ("two_state_1e", "cp1_trip_unrecovered"): (
-        8554,
-        "7e054260262cba82717f15a779387f586086f03e938727d7950164876ca5d4a9",
-        "2968621185ff43d1c8e78406813068a11596f45128f2f1e060b53f9466561986"),
+        8555,
+        "201f84cdac27406367a3db5194a8db0597b3d824eb1cb07f80b72f64180451e6",
+        "ce91e6f2c9993377efb23bcafeb6665d6c675a7c7d791b17a64af27a0e4860c7"),
     ("two_state_1e", "cp1_trip_recovered"): (
         18000,
-        "dcd1b3a5290214940b80fa1ad34aea220d996637d35c4b1b8803b0ff3911439a",
-        "a6c98287cc8056b4c2f5aa906e9548e4fab33efdd8fbb996f678d08f2d097921"),
+        "6cbd92b7a3e8e743e28fe7c7eddf6163f75489a7480714590f1cc0b55bdaf383",
+        "5007928c254cf605d624b8d285d4295062648304720f06de406673ba51fb5de8"),
     ("two_state_1e", "load_step"): (
         18000,
-        "ac2199cc8b0b51a603464933c78cff344a18a6ff042c2949161f9d40ff5352d4",
-        "028653f2de48e94ca50f6500ea6706f5096a78bcbf415648d8855b0e40aac12a"),
+        "6f3a68d59576f8914912e8ef75a9ef2533c5691bcd6dac5917e61129b259a8b3",
+        "bc451e55535bc0149307a18a541b5c36d47800ea4f2de82ef69e729dc95680cc"),
     ("astrom_bell_3e", "cp1_trip_unrecovered"): (
         8901,
-        "f3f6eedb57f95d4e4b08ca5038220c0815d09091c528cff954dbef2acfcd2383",
-        "a90e9c5e3f823462b7e2489d7fbe9307de8f22735b5cd3a8b2a110996aa4df28"),
+        "67eff930c06726d3be5e315c6e50677452e31bb199e3da02d0ce0706fb30bff4",
+        "58b261265cc4b75620f60d25cc50ada3bc6ba6d1e144f23286e8cddf1cdc6e2d"),
     ("astrom_bell_3e", "cp1_trip_recovered"): (
         18000,
-        "29387d2789edd61d1adc182bcc1ec2055bfc4e7106737c4601725ab11d904209",
-        "58845bd2ef48f6dd59a8e2bbaee39735b2c892ec59c76634c5e4b69b47dd3e99"),
+        "0dc6c6a20c918b400f146240e54923d86a542d297ee3e21c21bcf95a8c90638a",
+        "019c8863d0b81e0a7bcc94148355d8f5516439c414b35e2584f27a95ebca5f69"),
     ("astrom_bell_3e", "load_step"): (
         18000,
-        "2b0ed5a597bf3c42b92914cc3fdb89223bfd2778e47230716e64c3d65625a396",
-        "385987116bc97272c42d8d621fab4594b619acd211fe0247ad8376bb96aeb369"),
+        "1f182dd27832a16ea51b575456e6e1671c509dcfad5baa6d110312158f5e927c",
+        "f98d5ac06c6f72c7d6d69dec4902b44a6c1db0a64d5ef974aaf4293021ace0e6"),
 }
 
 

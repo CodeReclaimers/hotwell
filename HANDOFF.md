@@ -343,8 +343,11 @@ D1–D19 are phase 1 (0.1.0); D20 onward are 0.4.0.
 - **Governor and hotwell loops dither on sensor resolution**: ±0.05 MW from the 0.01 Hz
   frequency LSB, and makeup 0.84–1.18 kg/s from the 1 mm level LSB. This is an honest
   quantization limit cycle.
-- **Steady-state init station-service fixed point stops within 1 kW**, so the solved
-  state sits +1.0e-4 kg/s / +80 W off the exact design flow (0.3.0 as well).
+- **Steady-state init station-service offset: removed.** Through 0.4.1 a fixed-point
+  loop around the root solve stopped within 1 kW, leaving the solved state
+  +1.0e-4 kg/s / +80 W off the exact design flow. The block power is now an unknown
+  of one joint solve (mismatch < 1e-6 W), and init succeeds at every load 25-70 MW
+  (`tests/test_init_robustness.py`).
 - **Not modelled** (also manual chapter 08):
   - throttling loss across the governor valve;
   - exhaust and leaving losses;
