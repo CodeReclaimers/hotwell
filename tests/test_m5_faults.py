@@ -35,6 +35,26 @@ def _audit_ok(sim, label):
     assert abs(rep.energy_residual_frac) < 1e-3
 
 
+def _audit_ok_mean(sim, label, window_s=300.0):
+    """As _audit_ok, but the energy gate is the MEAN residual over the next
+    `window_s` (the sim is stepped that much further). After a disturbance the
+    plant sits in a small limit cycle (drum pressure about +-5 kPa) and the
+    instantaneous residual swings about +-1.3e-3 of firing around a mean near
+    1e-6, so a single-instant gate at 1e-3 passes or fails on phase."""
+    res = []
+    t_end = sim.t + window_s
+    while sim.t < t_end - 0.5 * sim.dt:
+        sim.step()
+        res.append(sim.audit().energy_residual_frac)
+    rep = sim.audit()
+    mean = sum(res) / len(res)
+    print(f"  [{label}] audit: mass drift {rep.mass_drift_frac:.2e}; energy residual over "
+          f"{window_s:.0f} s: mean {mean:+.2e}, min {min(res):+.2e}, max {max(res):+.2e} of firing")
+    assert abs(rep.mass_drift_frac) < 1e-6
+    assert abs(mean) < 1e-4
+    assert max(abs(min(res)), abs(max(res))) < 5e-3
+
+
 BASE = None
 
 
@@ -200,7 +220,7 @@ def test_firing_degrade_raises_firing_rate_by_one_over_eta():
           f"-> {sim.last_aux.q_fire / 1e6:.3f} MW")
     assert x1 / x0 == pytest.approx(1 / 0.95, rel=0.005)
     assert sim.last_aux.p_drum == pytest.approx(8.0e6, rel=1e-3)
-    _audit_ok(sim, "firing_degrade")
+    _audit_ok_mean(sim, "firing_degrade")
 
 
 def test_condenser_fouling_raises_backpressure_in_proportion_to_load():
