@@ -159,6 +159,21 @@ makeup:
   t_cst: 303.15           # K, makeup water temperature (30 degC)
   capacity_design: 10.0   # kg/s wide open at design p_cond
 
+spill:
+  # Hotwell spill (dump) valve: condensate-pump discharge -> spill valve -> CST.
+  # The reject half of the hotwell inventory control (makeup is the admit half).
+  # dp = p_dis - (makeup.p_atm + rho_cst*g*makeup.z_cst), the CST back-pressure
+  # as for makeup, with p_dis = p_cond + rho_c*g*(condenser.z_hw + hotwell level)
+  # + rho_c*g*(condensate pump head from the condensate path solve). No flow when
+  # dp <= 0 (no condensate pump running) or the valve is shut. Cv is DERIVED so
+  # the valve passes capacity_design wide open at the 60 MW design point: design
+  # condenser pressure, hotwell at its nominal mark, one CP at s = 1 delivering
+  # the rated exhaust flow (pump curve h0 - k*q^2, no cavitation).
+  # Reduced-order simplification: the spill leaves the hotwell mass balance at
+  # the condensate enthalpy, but it is NOT added to the condensate path solve,
+  # so it neither lowers the CP head nor raises CP flow, motor draw or NPSH demand.
+  capacity_design: 10.0   # kg/s wide open at the design point
+
 safety_valve:
   p_open: 8.6e+6          # Pa
   p_reseat: 8.3e+6        # Pa
@@ -210,7 +225,8 @@ control:
     # a loss. The plant starts at condenser.hw_level_init (+0.14 m); over
     # 36-66 MW with 5-minute ramps the Astrom-Bell hotwell runs -0.39..+0.40 m
     # (the drum circuit holds about 2.2 t more water at 36 MW than at 60 MW).
-    # Makeup-only: there is no reject path yet, so water admitted stays.
+    # Water admitted stays until the hotwell rises above the spill setpoint
+    # (hotwell_spill below; until then this was makeup-only with no reject path).
     # Integrator plant ~1.26e-3 (m/s)/unit (10 kg/s / 7.9 t/m): ~60 s loop, Ti 300 s.
     setpoint: -0.45
     kp: 13.0
@@ -219,7 +235,19 @@ control:
     hi: 1.0
     t_track: 15.0         # unused with conditional anti-windup
     anti_windup: conditional  # it normally sits closed; see control/pid.py
-  da_level:               # PV: sensed DA level rel [m]; output: LCV position
+  hotwell_spill:          # PV: sensed hotwell level rel [m]; output: spill valve
+    # Reverse-acting (negative gains): opens as the level rises above the
+    # setpoint, which sits above the top of the normal load swing (+0.40 m
+    # Astrom-Bell over 36-66 MW, see hotwell_level) and below HOTWELL_HI (+0.5 m),
+    # so it acts only on a surplus. Gains mirror the makeup loop in magnitude.
+    setpoint: 0.45
+    kp: -13.0
+    ki: -0.044
+    lo: 0.0
+    hi: 1.0
+    t_track: 15.0         # unused with conditional anti-windup
+    anti_windup: conditional  # it normally sits closed; see control/pid.py
+  da_level:              # PV: sensed DA level rel [m]; output: LCV position
     kp: 1.5
     ki: 0.025
     lo: 0.0

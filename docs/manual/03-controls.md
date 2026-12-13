@@ -10,6 +10,7 @@
 | Drum pressure (boiler master) | sensed drum pressure | firing rate | 8.0 MPa | kp 1.80e-07, ki 3.0e-09 | `loop.drum_pressure.mode` |
 | Deaerator level | sensed DA level | DA LCV (direct) | 0 m (nominal) | kp 1.5, ki 0.025 | `loop.da_level.mode` |
 | Hotwell level (makeup) | sensed hotwell level | makeup valve (direct) | -0.45 m (below normal; closed in normal operation) | kp 13.0, ki 0.044, conditional anti-windup | `loop.hotwell_level.mode` |
+| Hotwell level (spill) | sensed hotwell level | spill valve (direct) | 0.45 m (above normal; closed in normal operation) | kp -13.0, ki -0.044 (reverse-acting: opens as the level rises), conditional anti-windup | `loop.hotwell_spill.mode` |
 <!-- END GENERATED: loops -->
 
 All loops act on **sensed** values, so a biased transmitter drives its loop to
@@ -62,6 +63,8 @@ resolution.
 | `da_lcv.manual_cmd` | float | 0 … 1 | DA level control valve manual command | da_level loop in manual |
 | `loop.hotwell_level.mode` | str |  | hotwell level (makeup) loop auto|manual | always |
 | `makeup_valve.manual_cmd` | float | 0 … 1 | makeup valve manual command | hotwell_level loop in manual |
+| `loop.hotwell_spill.mode` | str |  | hotwell level (spill) loop auto|manual | always |
+| `spill_valve.manual_cmd` | float | 0 … 1 | spill valve manual command | hotwell_spill loop in manual |
 | `alarm.ack` | str |  | acknowledge an active alarm by id | alarm active |
 | `trips.reset` | bool |  | reset latched trips whose condition has cleared | always |
 | `trips.manual_mft` | bool |  | manual master fuel trip pushbutton (covered guard) | MFT not already latched |

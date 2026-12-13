@@ -1,4 +1,5 @@
-"""The four plant control loops (plan section 6), all acting on SENSED values.
+"""The plant control loops (plan section 6, plus the hotwell loops), all on
+SENSED values.
 
 - Governor: pure droop (proportional only) — islanded frequency offset under
   load change is expected and correct. x_cmd = x_rated*(load_ref/P_rated -
@@ -11,6 +12,8 @@
   [kg/s], and an inner flow PI drives the valve to match sensed feed flow.
 - Drum pressure -> firing command.
 - DA level -> DA level-control valve position (direct, no actuator lag).
+- Hotwell level -> makeup valve (0.4.0 M5b) and, reverse-acting, -> spill
+  valve (both direct, no actuator lag; both sit closed in normal operation).
 """
 from __future__ import annotations
 
@@ -36,6 +39,7 @@ class Commands:
     firing_cmd: float   # firing command [-]
     lcv_x: float        # DA level-control valve position [-]
     mu_x: float = 0.0   # makeup valve position [-] (0.4.0 M5b; direct, no lag)
+    spill_x: float = 0.0  # hotwell spill valve position [-] (direct, no lag)
 
 
 class ControlSystem:
@@ -48,7 +52,8 @@ class ControlSystem:
                  three_element: bool = False,
                  te_trim: PIParams | None = None,
                  te_flow: PIParams | None = None,
-                 hw_pi: PIParams | None = None, hw_sp: float = 0.0) -> None:
+                 hw_pi: PIParams | None = None, hw_sp: float = 0.0,
+                 spill_pi: PIParams | None = None, spill_sp: float = 0.0) -> None:
         self.gov = gov
         self.load_ref = 0.0  # operator load reference [W]
         self.drum_level = PI(level_pi, level_sp)
@@ -56,6 +61,8 @@ class ControlSystem:
         self.da_level = PI(da_pi, da_sp)
         # 0.4.0 M5b hotwell makeup loop; a closed-valve stub when absent
         self.hotwell_level = PI(hw_pi or PIParams(0.0, 0.0, 0.0, 0.0, 1.0), hw_sp)
+        # hotwell spill loop (reverse-acting); a closed-valve stub when absent
+        self.hotwell_spill = PI(spill_pi or PIParams(0.0, 0.0, 0.0, 0.0, 1.0), spill_sp)
         self.governor_manual: float | None = None  # manual throttle cmd, None = auto
         self.three_element = three_element
         if three_element:
@@ -67,7 +74,8 @@ class ControlSystem:
         return {"drum_level": self.drum_level,
                 "drum_pressure": self.drum_pressure,
                 "da_level": self.da_level,
-                "hotwell_level": self.hotwell_level}[name]
+                "hotwell_level": self.hotwell_level,
+                "hotwell_spill": self.hotwell_spill}[name]
 
     def governor_cmd(self, f_sensed: float) -> float:
         """Droop law -> throttle command [-] from sensed frequency [Hz]."""
@@ -102,4 +110,5 @@ class ControlSystem:
             firing_cmd=self.drum_pressure.update(sensed["drum_pressure"], dt),
             lcv_x=self.da_level.update(sensed["da_level"], dt),
             mu_x=self.hotwell_level.update(sensed["hotwell_level"], dt),
+            spill_x=self.hotwell_spill.update(sensed["hotwell_level"], dt),
         )

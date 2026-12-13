@@ -27,8 +27,9 @@ textbook plant behaviour should know where this plant departs from it.
 - **Quasi-static hydraulics.** Pump and valve flows are solved algebraically
   each instant; there is no water hammer and no pipe inertia.
   <!-- src: src/hotwell/components/pumps.py::solve_path_flow -->
-- **Unlimited makeup, no reject.** The storage tank never runs out and has
-  no level of its own; nothing removes excess water from the cycle. A leak
-  has no effect on combustion.
+- **Unlimited makeup and spill.** The storage tank never runs out or fills
+  up and has no level of its own. Spill flow does not load the condensate
+  pumps (their flow, head and current ignore it). A leak has no effect on
+  combustion.
 - **Condenser pressure is algebraic** in exhaust flow and air in-leakage;
   there is no air-removal (ejector) system to operate.

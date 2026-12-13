@@ -52,6 +52,12 @@ T_d = rho_s*V_sd0/q_s (steam drawn from the drum), V_sd0 typed (rule B). The
 positivity band / td_max / two envelope reasons left every entry unchanged
 (scripts/golden_hashes.py output identical before and after them). The three
 two_state_1e entries are unchanged. New values from scripts/golden_hashes.py.
+
+Hotwell spill valve (closure-economizer study, 2026-12-13): observation goldens
+RE-PINNED, OBSERVATION_SPEC grew by 2 instruments (spill_flow,
+spill_valve_pos). All six STATE goldens and step counts are unchanged
+(scripts/golden_hashes.py before and after): the spill valve passes no flow in
+any canonical scenario.
 """
 import pytest
 
@@ -70,27 +76,27 @@ GOLDEN = {
     ("two_state_1e", "cp1_trip_unrecovered"): (
         8555,
         "0d5f512c7dbe79145bd044f64da838434dcb6f167659cc081e50807d091eee2f",
-        "a21d49a8ae7a08ea9a02bc67d9598cecbcafa080e982bc8f7f81d6c6b95af550"),
+        "431214fd781b81066fdc05f53c848ce84066b85470175910f0823cae0d367aaa"),
     ("two_state_1e", "cp1_trip_recovered"): (
         18000,
         "9d8011518e5af9ff01b36ce18b51d3e3eec4d39170519404a7a41a2e72c81a68",
-        "7f80d7536e781a7eeaf42ff1f208043bcadd01669ea6af2a2ec108d95ec02c21"),
+        "c6089ab4b54f8a66b53d7c245e01d9a1a438d910852191b10093b2fc10b17d80"),
     ("two_state_1e", "load_step"): (
         18000,
         "09a68f848d5cb498e7908c127348c015b53779377b7df967c53b288ced1d4ac2",
-        "b80d7b53388b57298978661155cef3555914d40a0bef953724ccf66f697231bb"),
+        "7faf23ebee5c83702f7a7f3e1c70aa15950509c3612606b50fc6e67d49560eb3"),
     ("astrom_bell_3e", "cp1_trip_unrecovered"): (
         8901,
         "e4af10921cc2efd9ec45a5e2da28046108761029ebdb312b41e7b0d9e88c30f8",
-        "7ac0fd4349d77a7e98bd3af4e2acc3742f8438ad1d31ad5786c35874b5a7a6a5"),
+        "c3d64a3aaa047a145bbcec84b74d14261d45982f39251d68d6d5bafa66ec6ad4"),
     ("astrom_bell_3e", "cp1_trip_recovered"): (
         18000,
         "9c2df3dbc39f5cec20c181d5b42a69ee2e8031a5b213c509e2d2fc8e0f1216d3",
-        "d655537b799fcac86fe2f173cffbdd819553184baae4ae7c67924bf10fc72e4d"),
+        "b6a9b00775ba4ef34192cc2f12d49a48c932a3455f0e1bcdf141432006271362"),
     ("astrom_bell_3e", "load_step"): (
         18000,
         "fcff26703c9fa9f80d6637ae674778ed99f8c2bb1212f79852093990b7e07ec6",
-        "66f88588a7f4f0ed4b2b2da7723dd92f3fd76fd049a574cc8f1ba4e57129fda9"),
+        "da2f279be90f857b62aace6b50aa473da88ae163ec955d532f911731ba4f5c65"),
 }
 
 

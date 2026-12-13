@@ -57,6 +57,9 @@ _IDS: dict[str, int] = {
     "sensor.makeup_valve_pos": 1023,
     "sensor.cp1_npsh_margin": 1024,
     "sensor.cp2_npsh_margin": 1025,
+    # hotwell spill valve (appended)
+    "sensor.spill_flow": 1026,
+    "sensor.spill_valve_pos": 1027,
     # 2000-series: load process noise (plan M4).
     "load.vital": 2000,
     "load.nonvital": 2001,

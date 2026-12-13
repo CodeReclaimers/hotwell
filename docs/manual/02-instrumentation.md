@@ -36,6 +36,8 @@ may be beyond it.
 | `makeup_valve_pos` | makeup valve position | - | 0 … 1 | 0.005 | 0 … 100 % |
 | `cp1_npsh_margin` | CP-1 NPSH margin | m | -5 m … 15 m | 0.05 m | -16.4 … 49.2 ft |
 | `cp2_npsh_margin` | CP-2 NPSH margin | m | -5 m … 15 m | 0.05 m | -16.4 … 49.2 ft |
+| `spill_flow` | hotwell spill flow to CST | kg/s | 0 kg/s … 20 kg/s | 0.1 kg/s | 0 … 159 klb/hr |
+| `spill_valve_pos` | spill valve position | - | 0 … 1 | 0.005 | 0 … 100 % |
 <!-- END GENERATED: instruments -->
 
 Two derived quantities are not instruments of their own. Shaft speed is

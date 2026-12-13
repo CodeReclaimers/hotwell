@@ -62,8 +62,13 @@ condensing steam heats it to the hotwell temperature. The hotwell level loop
 opens the makeup valve only when the hotwell falls below its low setpoint,
 which sits below normal operating variation. In normal operation the valve
 is **closed** and makeup flow is zero, so **any steady makeup flow means the
-cycle is losing water** (AOP-09). There is no reject path: makeup can add
-water but not remove it.
+cycle is losing water** (AOP-09).
+
+**Spill.** Excess water leaves through the spill valve, which the condensate
+pumps discharge to the CST. The hotwell spill loop opens it only when the
+hotwell rises above its high setpoint, which sits above normal operating
+variation, so in normal operation spill flow is also zero. With no condensate
+pump running there is no spill flow, whatever the valve position.
 <!-- src: src/hotwell/plant.py::Plant.deriv -->
 <!-- src: src/hotwell/control/loops.py::ControlSystem.update -->
 
@@ -96,6 +101,7 @@ standby pump runs only when an operator starts it.
 | Feedwater flow | 87.12 kg/s | 691 klb/hr |
 | Condensate flow | 76.92 kg/s | 611 klb/hr |
 | Makeup flow (normally zero) | 0.00 kg/s | 0 klb/hr |
+| Spill flow (normally zero) | 0.00 kg/s | 0 klb/hr |
 | Effective firing heat to fluid | 199.6 MW |  |
 | Condenser pressure | 7.00 kPa abs | 27.9 inHg vac |
 | Condenser duty | 139.6 MW |  |
@@ -119,7 +125,8 @@ standby pump runs only when an operator starts it.
 | Deaerator | fixed 150 kPa abs; area 3.0 m², nominal level 2.5 m, 11.0 m above FP suction |
 | Drum (two-state model) | 28.0 m³ total, 14.0 m³ liquid at NWL, waterplane 16.0 m² |
 | Firing | 280 MW fuel at 100 %, combustion efficiency 0.89 |
-| Makeup (CST → condenser) | tank at atmospheric pressure, 30 °C, 5.0 m above the condenser inlet; makeup valve passes 10 kg/s wide open at design vacuum (drawn in by the condenser vacuum); no reject path |
+| Makeup (CST → condenser) | tank at atmospheric pressure, 30 °C, 5.0 m above the condenser inlet; makeup valve passes 10 kg/s wide open at design vacuum (drawn in by the condenser vacuum) |
+| Spill (condensate pump discharge → CST) | spill valve passes 10 kg/s wide open at the 60 MW design point; driven by condensate pump discharge pressure against the tank head, so no flow without a condensate pump running |
 | Drum safety valve | lifts 8.60 MPa (1233 psig), reseats 8.30 MPa (1189 psig) |
 | Actuator: fw_valve | lag 2.0 s, max slew 0.2 /s |
 | Actuator: throttle | lag 1.0 s, max slew 1.0 /s |

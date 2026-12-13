@@ -414,7 +414,7 @@ The panel runs 0.3.0. Migrating to 0.4.0 is a separate panel task:
 - **Annunciator:** 22 windows (was 19): `COND_P_HIHI` (legend `COND PRESS / HIGH
   HIGH`), `CP1_SUCTION`, `CP2_SUCTION`.
 - **Gauges:** +4 (`makeup_flow`, `makeup_valve_pos`, `cp1_npsh_margin`,
-  `cp2_npsh_margin`); `OBSERVATION_SPEC` is 26 instruments, appended.
+  `cp2_npsh_margin`); `OBSERVATION_SPEC` is 28 instruments, appended (0.5 adds `spill_flow`, `spill_valve_pos`).
 - **Mimic:** a makeup valve with a CST terminal.
 - **Controller stations:** a hotwell-level loop station (`loop.hotwell_level.mode`,
   `makeup_valve.manual_cmd`).
@@ -457,7 +457,7 @@ The bench should draw its own item parameters from its own seed tree, never from
 these.
 
 **What a dump may contain** (I5):
-- `Observation` values (26 instruments), indications, and alarms;
+- `Observation` values (28 instruments), indications, and alarms;
 - or historian signals minus `hotwell.historian.TRUTH_SIGNALS` = {`m_leak`, `m_peg`,
   `m_relief`, `p_mech`, `q_fire`}.
 

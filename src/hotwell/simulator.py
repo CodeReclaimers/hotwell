@@ -121,6 +121,8 @@ class Simulator:
             te_flow=_pi_params(te["flow"]) if three_element else None,
             hw_pi=_pi_params(c["hotwell_level"]),
             hw_sp=float(c["hotwell_level"]["setpoint"]),
+            spill_pi=_pi_params(c["hotwell_spill"]),
+            spill_sp=float(c["hotwell_spill"]["setpoint"]),
         )
         self.commands = Commands(0.55, 0.85, 0.8, 0.6)
         self.last_obs: Observation | None = None
@@ -188,6 +190,8 @@ class Simulator:
             self._manual_cmd("da_level", key, value)
         elif key == "makeup_valve.manual_cmd":
             self._manual_cmd("hotwell_level", key, value)
+        elif key == "spill_valve.manual_cmd":
+            self._manual_cmd("hotwell_spill", key, value)
         elif key == "alarm.ack":
             if not self.engine.acknowledge(value):
                 self._reject(key, value, f"no active alarm {value!r}")
@@ -360,6 +364,7 @@ class Simulator:
         truth = self.plant.truth(self.t, self.y, aux, self.disc)
         truth["da_lcv_pos"] = self.commands.lcv_x
         truth["makeup_valve_pos"] = self.commands.mu_x
+        truth["spill_valve_pos"] = self.commands.spill_x
         self._truth = truth
         return self.sensors.sample(self.t, truth, noisy=noisy)
 
@@ -467,7 +472,8 @@ class Simulator:
                           plant_dead=self.disc.plant_dead)
         # 6. historian + audit + trajectory hash
         self._record(aux, sensed)
-        self.audit_acc.accumulate(aux.m_relief, self.dt, aux.m_leak, aux.m_makeup)
+        self.audit_acc.accumulate(aux.m_relief, self.dt, aux.m_leak, aux.m_makeup,
+                                  aux.m_spill)
         self._hash.update(self.y.tobytes())
         self._obs_hash.update(observation_bytes(obs))
         self.last_obs = obs
@@ -716,6 +722,9 @@ class Simulator:
         # current level (M5b gate G1 diagnosis).
         hw = self.control.hotwell_level
         hw.integ, hw.output, hw.manual_cmd = 0.0, 0.0, 0.0
+        # Spill closed with I = 0, for the same reason (opening point = setpoint).
+        hs = self.control.hotwell_spill
+        hs.integ, hs.output, hs.manual_cmd = 0.0, 0.0, 0.0
 
         # Noise-free and draw-free: the controllers were just initialised
         # bumpless at these values, and the I2 draw count is per step().
@@ -742,4 +751,5 @@ class Simulator:
         return self.audit_acc.report(
             self.t, self.plant.total_water_mass(self.y, aux),
             aux.q_fire, aux.p_elec, aux.q_cond_duty, aux.p_damping,
-            e_in=aux.m_makeup * aux.h_makeup, e_out=aux.m_leak * aux.h_leak)
+            e_in=aux.m_makeup * aux.h_makeup,
+            e_out=aux.m_leak * aux.h_leak + aux.m_spill * aux.h_spill)

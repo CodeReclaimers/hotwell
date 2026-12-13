@@ -64,6 +64,8 @@ INSTRUMENT_UNITS: dict[str, Customary] = {
     # 0.4.0 M5b instruments (the panel's choices for the same quantity kinds)
     "makeup_flow": KLB_HR, "makeup_valve_pos": PERCENT,
     "cp1_npsh_margin": FEET, "cp2_npsh_margin": FEET,
+    # hotwell spill valve (same choices as makeup)
+    "spill_flow": KLB_HR, "spill_valve_pos": PERCENT,
 }
 
 

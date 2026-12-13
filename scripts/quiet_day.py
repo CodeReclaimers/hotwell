@@ -79,6 +79,9 @@ QUIET_DAY_SENSOR_NOISE = {
     "makeup_valve_pos": {"sigma": 0.002, "tau": 0.0},
     "cp1_npsh_margin": {"sigma": 0.03, "tau": 0.0},
     "cp2_npsh_margin": {"sigma": 0.03, "tau": 0.0},
+    # hotwell spill valve instruments (mirroring makeup)
+    "spill_flow": {"sigma": 0.05, "tau": 0.0},
+    "spill_valve_pos": {"sigma": 0.002, "tau": 0.0},
 }
 QUIET_DAY_LOAD_NOISE = {
     "nonvital": {"sigma_w": 3.0e5, "tau": 120.0},

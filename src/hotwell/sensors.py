@@ -87,6 +87,9 @@ OBSERVATION_SPEC: tuple[InstrumentSpec, ...] = (
     InstrumentSpec("makeup_valve_pos", "-", 0.0, 1.0, 0.005, "makeup valve position"),
     InstrumentSpec("cp1_npsh_margin", "m", -5.0, 15.0, 0.05, "CP-1 NPSH margin"),
     InstrumentSpec("cp2_npsh_margin", "m", -5.0, 15.0, 0.05, "CP-2 NPSH margin"),
+    # hotwell spill valve (appended; existing order unchanged)
+    InstrumentSpec("spill_flow", "kg/s", 0.0, 20.0, 0.1, "hotwell spill flow to CST"),
+    InstrumentSpec("spill_valve_pos", "-", 0.0, 1.0, 0.005, "spill valve position"),
 )
 
 

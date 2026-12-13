@@ -76,6 +76,7 @@ def block_design_point() -> str:
         ["Feedwater flow", f"{a.m_fw:.2f} kg/s", U.fmt("feed_flow", a.m_fw)],
         ["Condensate flow", f"{a.m_cond:.2f} kg/s", U.fmt("condensate_flow", a.m_cond)],
         ["Makeup flow (normally zero)", f"{a.m_makeup:.2f} kg/s", U.fmt("makeup_flow", a.m_makeup)],
+        ["Spill flow (normally zero)", f"{a.m_spill:.2f} kg/s", U.fmt("spill_flow", a.m_spill)],
         ["Effective firing heat to fluid", f"{a.q_fire / 1e6:.1f} MW", ""],
         ["Condenser pressure", f"{a.p_cond / 1e3:.2f} kPa abs", U.fmt("cond_pressure", a.p_cond)],
         ["Condenser duty", f"{a.q_cond_duty / 1e6:.1f} MW", ""],
@@ -131,7 +132,11 @@ def block_equipment() -> str:
     rows.append(["Makeup (CST → condenser)", f"tank at atmospheric pressure, "
                  f"{mu['t_cst'] - 273.15:.0f} °C, {mu['z_cst']} m above the condenser inlet; "
                  f"makeup valve passes {mu['capacity_design']:.0f} kg/s wide open at design "
-                 f"vacuum (drawn in by the condenser vacuum); no reject path"])
+                 f"vacuum (drawn in by the condenser vacuum)"])
+    rows.append(["Spill (condensate pump discharge → CST)", f"spill valve passes "
+                 f"{cfg['spill']['capacity_design']:.0f} kg/s wide open at the 60 MW design "
+                 f"point; driven by condensate pump discharge pressure against the tank "
+                 f"head, so no flow without a condensate pump running"])
     sv = cfg["safety_valve"]
     rows.append(["Drum safety valve", f"lifts {sv['p_open'] / 1e6:.2f} MPa "
                  f"({U.PSIG.fmt(sv['p_open'])}), reseats {sv['p_reseat'] / 1e6:.2f} MPa "
@@ -186,6 +191,12 @@ def block_loops() -> str:
          f"kp {c['hotwell_level']['kp']}, ki {c['hotwell_level']['ki']}, "
          f"{c['hotwell_level'].get('anti_windup', 'backcalc')} anti-windup",
          "`loop.hotwell_level.mode`"],
+        ["Hotwell level (spill)", "sensed hotwell level", "spill valve (direct)",
+         f"{c['hotwell_spill']['setpoint']} m (above normal; closed in normal operation)",
+         f"kp {c['hotwell_spill']['kp']}, ki {c['hotwell_spill']['ki']} (reverse-acting: "
+         f"opens as the level rises), "
+         f"{c['hotwell_spill'].get('anti_windup', 'backcalc')} anti-windup",
+         "`loop.hotwell_spill.mode`"],
     ]
     return _table(["Loop", "Measures", "Moves", "Setpoint", "Tuning", "Auto/manual"], rows)
 

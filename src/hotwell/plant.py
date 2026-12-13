@@ -101,6 +101,9 @@ class Aux:
     h_makeup: float = 0.0  # [J/kg]
     m_leak: float = 0.0    # [kg/s] drum water-space tube leak (leaves the cycle)
     h_leak: float = 0.0    # [J/kg]
+    # hotwell spill: CP discharge -> CST (leaves the cycle at condensate enthalpy)
+    m_spill: float = 0.0   # [kg/s]
+    h_spill: float = 0.0   # [J/kg]
     # D2 optional economizer (0.0 when absent). q_fire above stays the TOTAL heat.
     q_eco: float = 0.0     # [W] share of q_fire absorbed by the economizer
     h_eco: float = 0.0     # [J/kg] economizer outlet = drum feed enthalpy
@@ -220,6 +223,21 @@ class Plant:
             self.mu_p_atm + self.mu_head - p_c_design) ** 0.5  # [kg/(s*Pa^0.5)]
         self.p_design = p_d
 
+        # Hotwell spill valve (CP discharge -> CST): Cv DERIVED so the valve passes
+        # capacity_design wide open at the design point. dp = CP discharge pressure
+        # - CST back-pressure (the makeup tank head). Design discharge: design
+        # p_cond, hotwell at its nominal mark, one CP at s = 1 delivering the rated
+        # exhaust flow (pump curve h0 - k*q^2, no cavitation, healthy pump).
+        rho_c_d = sp.rho_f_t(sp.tsat_lowp(p_c_design))
+        cpp = self.pumps["cp1"].p
+        q_d = tp.k_t * tp.x_rated * p_d / rho_c_d                    # [m3/s]
+        p_dis_d = (p_c_design
+                   + rho_c_d * G * (self.z_hw + self.condenser.p.hw_level_nominal)
+                   + rho_c_d * G * (cpp.h0 - cpp.k * q_d * q_d))     # [Pa]
+        self.spill_back = self.mu_p_atm + self.mu_head               # [Pa]
+        self.spill_dp_design = p_dis_d - self.spill_back             # [Pa]
+        self.cv_spill = cfg["spill"]["capacity_design"] / self.spill_dp_design ** 0.5
+
         # design-point flows (used by steady init and the AB drum's design V_sd)
         if self.economizer is None:
             if isinstance(self.drum, AstromBellDrum):
@@ -308,6 +326,13 @@ class Plant:
         if cmds.mu_x > 0.0:
             m_mu = valve_flow(self.cv_mu * disc.cv_factor["makeup_valve"], cmds.mu_x,
                               self.mu_p_atm + self.mu_head - p_cond)
+        # Hotwell spill from the CP discharge to the CST (direct-command valve).
+        # Not part of the condensate path solve above (reduced-order; baseline.yaml).
+        m_spill = 0.0
+        if cmds.spill_x > 0.0:
+            p_dis = (p_cond + rho_c * G * (self.z_hw + hw_abs)
+                     + rho_c * G * res_c.head)
+            m_spill = valve_flow(self.cv_spill, cmds.spill_x, p_dis - self.spill_back)
         m_leak = h_leak = 0.0
         if disc.leak_design > 0.0:
             m_leak = disc.leak_design * (max(p_drum, 0.0) / self.p_design) ** 0.5
@@ -340,7 +365,7 @@ class Plant:
                                 disc.breaker_closed, p_ss)
         w_t = self.turbine.specific_work(p_drum, p_cond)
         self.turbine.deriv(yl, ydot, x_thr, p_drum, p_e, w_t)
-        self.condenser.deriv(yl, ydot, m_exh, m_cond, m_mu)
+        self.condenser.deriv(yl, ydot, m_exh, m_cond, m_mu, m_spill)
         da.deriv(yl, ydot, m_cond, m_peg, m_fw)
 
         for name in PUMP_NAMES:
@@ -363,6 +388,7 @@ class Plant:
             da_level_rel=da_abs - da.p.level_nominal,
             cond_flow=res_c, feed_flow=res_f,
             m_makeup=m_mu, h_makeup=self.mu_h, m_leak=m_leak, h_leak=h_leak,
+            m_spill=m_spill, h_spill=h_c,
             q_eco=q_eco, h_eco=h_eco,
         )
         return np.asarray(ydot), aux
@@ -461,4 +487,6 @@ class Plant:
             "makeup_flow": aux.m_makeup,
             "cp1_npsh_margin": aux.cond_flow.margin[0],
             "cp2_npsh_margin": aux.cond_flow.margin[1],
+            "spill_flow": aux.m_spill,
+            "spill_valve_pos": 0.0,  # overwritten by simulator (command, not a state)
         }

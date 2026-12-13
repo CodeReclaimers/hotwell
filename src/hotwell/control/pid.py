@@ -22,6 +22,9 @@ class PIParams:
     #: the limit. Back-calculation lets the integrator absorb -kp*e during a
     #: long saturation, so a loop that normally sits at a limit (makeup valve
     #: closed) kicks open when its error later shrinks (found by M5b gate G1).
+    #: "Further into the limit" is the direction of the integrator increment
+    #: ki*e, so a reverse-acting loop (ki < 0, the hotwell spill valve) freezes
+    #: at lo with e > 0 and at hi with e < 0.
     anti_windup: str = "backcalc"
 
 
@@ -31,7 +34,9 @@ class PI:
     u_raw = kp*e + I;  u = clamp(u_raw);  I += (ki*e + (u - u_raw)/t_track)*dt
 
     or, with anti_windup = "conditional": I += ki*e*dt unless the output is
-    clamped at lo with e < 0, or at hi with e > 0 (then I is frozen).
+    clamped at lo with d < 0, or at hi with d > 0 (then I is frozen), where
+    d = e for ki >= 0 and d = -e for ki < 0 (reverse-acting), i.e. d has the
+    sign of the increment ki*e. For ki >= 0 this is the original rule exactly.
     """
 
     def __init__(self, params: PIParams, sp: float) -> None:
@@ -69,7 +74,10 @@ class PI:
         elif u > self.p.hi:
             u = self.p.hi
         if self.p.anti_windup == "conditional":
-            if not ((u_raw <= self.p.lo and e < 0.0) or (u_raw >= self.p.hi and e > 0.0)):
+            # d: direction the integrator would move (sign of ki*e, without
+            # forming the product, so ki >= 0 compares e itself as before)
+            d = -e if self.p.ki < 0.0 else e
+            if not ((u_raw <= self.p.lo and d < 0.0) or (u_raw >= self.p.hi and d > 0.0)):
                 self.integ += self.p.ki * e * dt
         else:
             self.integ += (self.p.ki * e + (u - u_raw) / self.p.t_track) * dt

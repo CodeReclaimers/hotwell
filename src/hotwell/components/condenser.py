@@ -57,8 +57,11 @@ class Condenser:
         return rho * self.p.a_hotwell * (self.p.hw_level_nominal + self.p.hw_level_init)
 
     def deriv(self, y: list[float], ydot: list[float],
-              m_exhaust: float, m_out: float, m_makeup: float = 0.0) -> None:
+              m_exhaust: float, m_out: float, m_makeup: float = 0.0,
+              m_spill: float = 0.0) -> None:
         ydot[self.i_m] = m_exhaust + m_makeup - m_out
+        if m_spill != 0.0:   # hotwell spill to the CST (skipped when shut: bit-identical)
+            ydot[self.i_m] -= m_spill
 
     @staticmethod
     def q_cond(m_exhaust: float, h_exhaust: float, p_cond: float,

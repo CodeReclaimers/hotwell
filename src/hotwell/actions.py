@@ -54,6 +54,11 @@ ACTION_SCHEMA: tuple[ActionSpec, ...] = tuple(
                    "hotwell level (makeup) loop auto|manual", "always"),
         ActionSpec("makeup_valve.manual_cmd", "float", 0.0, 1.0,
                    "makeup valve manual command", "hotwell_level loop in manual"),
+        # hotwell spill valve (CP discharge -> CST)
+        ActionSpec("loop.hotwell_spill.mode", "str", None, None,
+                   "hotwell level (spill) loop auto|manual", "always"),
+        ActionSpec("spill_valve.manual_cmd", "float", 0.0, 1.0,
+                   "spill valve manual command", "hotwell_spill loop in manual"),
         ActionSpec("alarm.ack", "str", None, None,
                    "acknowledge an active alarm by id", "alarm active"),
         ActionSpec("trips.reset", "bool", None, None,
