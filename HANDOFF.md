@@ -195,7 +195,8 @@ All values are in `src/hotwell/data/baseline.yaml` unless noted.
 - **Drum pressure PI** kp 1.8e-7 1/Pa, ki 3e-9 (~12 s): tight enough that losing the
   10.2 kg/s pegging draw on a CP trip peaks at DRUM_P_HI, not the safety valve.
 - **DA level PI** kp 1.5, ki 0.025.
-- **Hotwell level PI (M5b)** setpoint −0.15 m, kp 13, ki 0.044,
+- **Hotwell level PI (M5b)** setpoint −0.45 m (the hotwell starts at +0.14 m and
+  rides the load swing above it; −0.15 m through 0.4.1), kp 13, ki 0.044,
   `anti_windup: conditional`, I = 0 at init (D26). It sits exactly closed in normal
   operation.
 - **Governor** pure droop R = 0.05, x_cmd scaled by x_rated = 0.85 (D6).

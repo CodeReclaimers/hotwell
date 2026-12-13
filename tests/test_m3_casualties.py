@@ -70,7 +70,8 @@ def test_t8_recovered():
     # steady bands re-established within 300 s of the standby start
     assert abs(v["drum_level"]) < 0.05
     assert abs(v["da_level"]) < 0.10
-    assert abs(v["hotwell_level"]) < 0.10
+    # the hotwell returns to where it started (mid-band, not the nominal mark)
+    assert abs(v["hotwell_level"] - sim.cfg["condenser"]["hw_level_init"]) < 0.10
     assert abs(v["frequency"] - 60.0) < 0.05
     obs = sim.run(900.0)
     assert not obs.plant_dead

@@ -101,10 +101,10 @@ standby pump runs only when an operator starts it.
 | Condenser duty | 139.6 MW |  |
 | Deaerator pressure (fixed) | 150 kPa abs | 7.1 psig |
 | Turbine specific work / derived efficiency | 780.0 kJ/kg / 0.7991 |  |
-| Throttle / feed reg valve / firing / DA LCV position | 0.8500 / 0.5528 / 0.8009 / 0.5999 |  |
+| Throttle / feed reg valve / firing / DA LCV position | 0.8500 / 0.5528 / 0.8009 / 0.5963 |  |
 | FP-1 NPSH margin | 2.70 m | 8.8 ft |
-| CP-1 NPSH margin | 1.00 m | 3.3 ft |
-| Total water inventory | 27.81 t |  |
+| CP-1 NPSH margin | 1.14 m | 3.8 ft |
+| Total water inventory | 28.92 t |  |
 <!-- END GENERATED: design_point -->
 
 ## Equipment data

@@ -222,12 +222,13 @@ def test_envelope_reasons_for_vsd_and_vwd(steady_3e):
 # once for the joint steady-state solve, which moves every initial state by
 # about 2e-6 of span (step counts unchanged), and turbine_trip once more for
 # exact timekeeping: the low-low level trip delay took one step too many, so
-# the run is 742 steps where it was 743.
+# the run is 742 steps where it was 743. Re-pinned again for the mid-band
+# hotwell start (+0.14 m), step counts unchanged.
 TWO_STATE_PINS = {
     "turbine_trip": ({"trips.manual_turbine": True}, 742,
-                     "5692b752c74211c3ada7334404064700e91525190488603c57e5b6b3e25e435a"),
+                     "c221abafd62d6aaf140768453714954d1173b9fcc52129abc60d16187ae1fae8"),
     "nonvital_shed": ({"loads.nonvital.connect": False}, 2400,
-                      "1f779223667a7755f0cee5cf64f9ff34f0e63b739858dee9ebf4d0934e31d9f4"),
+                      "5bdf7c394407fbd5a04379eb6c69ff72fc6a81817423a05cb53ed60249dc7e6d"),
 }
 
 

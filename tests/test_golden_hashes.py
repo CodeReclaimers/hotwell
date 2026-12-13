@@ -69,28 +69,28 @@ FIDELITIES = {
 GOLDEN = {
     ("two_state_1e", "cp1_trip_unrecovered"): (
         8555,
-        "201f84cdac27406367a3db5194a8db0597b3d824eb1cb07f80b72f64180451e6",
-        "ce91e6f2c9993377efb23bcafeb6665d6c675a7c7d791b17a64af27a0e4860c7"),
+        "0d5f512c7dbe79145bd044f64da838434dcb6f167659cc081e50807d091eee2f",
+        "a21d49a8ae7a08ea9a02bc67d9598cecbcafa080e982bc8f7f81d6c6b95af550"),
     ("two_state_1e", "cp1_trip_recovered"): (
         18000,
-        "6cbd92b7a3e8e743e28fe7c7eddf6163f75489a7480714590f1cc0b55bdaf383",
-        "5007928c254cf605d624b8d285d4295062648304720f06de406673ba51fb5de8"),
+        "9d8011518e5af9ff01b36ce18b51d3e3eec4d39170519404a7a41a2e72c81a68",
+        "7f80d7536e781a7eeaf42ff1f208043bcadd01669ea6af2a2ec108d95ec02c21"),
     ("two_state_1e", "load_step"): (
         18000,
-        "6f3a68d59576f8914912e8ef75a9ef2533c5691bcd6dac5917e61129b259a8b3",
-        "bc451e55535bc0149307a18a541b5c36d47800ea4f2de82ef69e729dc95680cc"),
+        "09a68f848d5cb498e7908c127348c015b53779377b7df967c53b288ced1d4ac2",
+        "b80d7b53388b57298978661155cef3555914d40a0bef953724ccf66f697231bb"),
     ("astrom_bell_3e", "cp1_trip_unrecovered"): (
         8901,
-        "67eff930c06726d3be5e315c6e50677452e31bb199e3da02d0ce0706fb30bff4",
-        "58b261265cc4b75620f60d25cc50ada3bc6ba6d1e144f23286e8cddf1cdc6e2d"),
+        "e4af10921cc2efd9ec45a5e2da28046108761029ebdb312b41e7b0d9e88c30f8",
+        "7ac0fd4349d77a7e98bd3af4e2acc3742f8438ad1d31ad5786c35874b5a7a6a5"),
     ("astrom_bell_3e", "cp1_trip_recovered"): (
         18000,
-        "0dc6c6a20c918b400f146240e54923d86a542d297ee3e21c21bcf95a8c90638a",
-        "019c8863d0b81e0a7bcc94148355d8f5516439c414b35e2584f27a95ebca5f69"),
+        "9c2df3dbc39f5cec20c181d5b42a69ee2e8031a5b213c509e2d2fc8e0f1216d3",
+        "d655537b799fcac86fe2f173cffbdd819553184baae4ae7c67924bf10fc72e4d"),
     ("astrom_bell_3e", "load_step"): (
         18000,
-        "1f182dd27832a16ea51b575456e6e1671c509dcfad5baa6d110312158f5e927c",
-        "f98d5ac06c6f72c7d6d69dec4902b44a6c1db0a64d5ef974aaf4293021ace0e6"),
+        "fcff26703c9fa9f80d6637ae674778ed99f8c2bb1212f79852093990b7e07ec6",
+        "66f88588a7f4f0ed4b2b2da7723dd92f3fd76fd049a574cc8f1ba4e57129fda9"),
 }
 
 

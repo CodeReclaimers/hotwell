@@ -576,7 +576,7 @@ class Simulator:
             plant.economizer.steady_init(y, m_fw, q_fire, da.h_fw)
         y[reg.index("chest.p")] = p_chest
         y[reg.index("rotor.omega")] = omega0
-        y[reg.index("hotwell.M")] = plant.condenser.m_nominal(992.6)
+        y[reg.index("hotwell.M")] = plant.condenser.m_init(992.6)
         y[reg.index("da.M")] = da.m_nominal()
 
         # --- scipy root polish: unknowns = states + lcv_x + block power
@@ -631,7 +631,7 @@ class Simulator:
             r[0:4] = ydot[pump_idx]
             r[4:4 + n_slow] = ydot[slow_idx] / slow_scale
             k = 4 + n_slow
-            r[k] = aux.hw_level_rel / 1e-3
+            r[k] = (aux.hw_level_rel - plant.condenser.p.hw_level_init) / 1e-3
             r[k + 1] = (aux.p_drum - p0) / 1e4
             r[k + 2] = aux.drum_level / 1e-3
             r[k + 3] = aux.da_level_rel / 1e-3
@@ -712,7 +712,7 @@ class Simulator:
         self.control.drum_pressure.initialize(cmds.firing_cmd, aux.p_drum)
         self.control.da_level.initialize(lcv_x, aux.da_level_rel)
         # Makeup closed with I = 0, NOT initialize(0, pv): that would set
-        # I = +kp*0.15 and move the opening point from -0.15 m up to the
+        # I = -kp*(sp - pv) and move the opening point from the setpoint up to the
         # current level (M5b gate G1 diagnosis).
         hw = self.control.hotwell_level
         hw.integ, hw.output, hw.manual_cmd = 0.0, 0.0, 0.0

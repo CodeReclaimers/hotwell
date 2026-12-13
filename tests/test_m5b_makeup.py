@@ -93,8 +93,9 @@ def test_g2_leak_steady_state_makeup_matches_leak(fidelity):
           f" kg, makeup {rep.mass_makeup_integrated:.1f} kg); energy residual "
           f"{rep.energy_residual_frac:.2e}; alarms {sim.last_obs.alarms}")
     assert mu.mean() == pytest.approx(leak.mean(), rel=0.01)
-    assert hw.mean() == pytest.approx(-0.15, abs=0.005)
-    assert np.all(np.abs(hw + 0.15) < 0.005)
+    sp_mu = sim.cfg["control"]["hotwell_level"]["setpoint"]   # makeup opening point
+    assert hw.mean() == pytest.approx(sp_mu, abs=0.005)
+    assert np.all(np.abs(hw - sp_mu) < 0.005)
     assert imb.mean() == pytest.approx(leak.mean(), abs=0.1)
     assert abs(rep.mass_drift_frac) < 1e-6
     assert abs(rep.energy_residual_frac) < 1e-3

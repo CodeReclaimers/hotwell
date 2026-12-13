@@ -22,6 +22,7 @@ class CondenserParams:
     a_hotwell: float      # hotwell waterplane area [m2]
     hw_level_nominal: float  # nominal hotwell depth above its bottom [m]
     z_hw: float           # hotwell bottom elevation above CP suction [m]
+    hw_level_init: float  # level the plant starts at, relative to nominal [m]
 
 
 class Condenser:
@@ -50,6 +51,10 @@ class Condenser:
     def m_nominal(self, rho: float) -> float:
         """Hotwell inventory at nominal level [kg]."""
         return rho * self.p.a_hotwell * self.p.hw_level_nominal
+
+    def m_init(self, rho: float) -> float:
+        """Hotwell inventory at the starting level (nominal + hw_level_init) [kg]."""
+        return rho * self.p.a_hotwell * (self.p.hw_level_nominal + self.p.hw_level_init)
 
     def deriv(self, y: list[float], ydot: list[float],
               m_exhaust: float, m_out: float, m_makeup: float = 0.0) -> None:

@@ -9,7 +9,7 @@
 | Drum level, three-element (option) | drum level → flow trim; feed flow → valve | feed reg valve | 0 m; demand = steam flow + trim | trim kp 30.0, ki 0.075; flow kp 0.004, ki 0.02 | `loop.drum_level.mode` |
 | Drum pressure (boiler master) | sensed drum pressure | firing rate | 8.0 MPa | kp 1.80e-07, ki 3.0e-09 | `loop.drum_pressure.mode` |
 | Deaerator level | sensed DA level | DA LCV (direct) | 0 m (nominal) | kp 1.5, ki 0.025 | `loop.da_level.mode` |
-| Hotwell level (makeup) | sensed hotwell level | makeup valve (direct) | -0.15 m (below normal; closed in normal operation) | kp 13.0, ki 0.044, conditional anti-windup | `loop.hotwell_level.mode` |
+| Hotwell level (makeup) | sensed hotwell level | makeup valve (direct) | -0.45 m (below normal; closed in normal operation) | kp 13.0, ki 0.044, conditional anti-windup | `loop.hotwell_level.mode` |
 <!-- END GENERATED: loops -->
 
 All loops act on **sensed** values, so a biased transmitter drives its loop to
