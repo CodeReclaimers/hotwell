@@ -17,7 +17,9 @@ All loops act on **sensed** values, so a biased transmitter drives its loop to
 hold the *reading* at setpoint while the true value moves away. Every loop has
 an auto/manual switch. In manual, the operator's command goes straight to the
 valve or firing demand and the controller tracks it, so returning to auto is
-bumpless.
+bumpless. The hotwell makeup and spill loops, which normally sit shut, come
+back from manual with the valve shut and their opening points still at the
+setpoints whenever the level is inside the band.
 <!-- src: src/hotwell/control/pid.py::PI -->
 <!-- src: src/hotwell/control/loops.py::ControlSystem.update -->
 

@@ -37,6 +37,10 @@ class PI:
     clamped at lo with d < 0, or at hi with d > 0 (then I is frozen), where
     d = e for ki >= 0 and d = -e for ki < 0 (reverse-acting), i.e. d has the
     sign of the increment ki*e. For ki >= 0 this is the original rule exactly.
+
+    Manual mode tracks I = u - kp*e (bumpless return to auto), except on a
+    "conditional" loop whose output is at a limit that kp*e alone would hold:
+    there I = 0, so the loop comes back with its opening point at the setpoint.
     """
 
     def __init__(self, params: PIParams, sp: float) -> None:
@@ -65,6 +69,16 @@ class PI:
                 u = self.p.hi
             # track so a return to auto is bumpless
             self.integ = u - self.p.kp * e
+            if self.p.anti_windup == "conditional":
+                # A valve held AT a limit that the proportional term alone
+                # would also hold there: I = 0, not -kp*e. Auto would freeze
+                # the tracked value (the output is clamped and the error
+                # drives it further in), which moves the valve's opening
+                # point from the setpoint to wherever the PV was at the
+                # return to auto. The output is the same either way.
+                up = self.p.kp * e
+                if (u <= self.p.lo and up <= self.p.lo) or (u >= self.p.hi and up >= self.p.hi):
+                    self.integ = 0.0
             self.output = u
             return u
         u_raw = self.p.kp * e + self.integ

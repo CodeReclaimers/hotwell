@@ -316,6 +316,12 @@ def test_positive_gain_loops_are_bit_identical_to_the_old_formula(aw, gains):
     pv = -0.45 + 0.6 * np.sin(np.arange(n) * 2e-4) + rng.normal(0.0, 1e-3, n)
     pv[1000:1100] = -0.45
     mode = np.where((np.arange(n) // 5000) % 4 == 3, "manual", "auto")
+    if aw == "conditional":
+        # Manual tracking on a conditional loop changed after this test was
+        # written (I = 0 at a limit the proportional term holds; see
+        # test_hotwell_auto_return.py), so the old formula is the reference
+        # in auto only. Back-calculation loops keep the manual segments.
+        mode = np.full(n, "auto")
     man = rng.uniform(-0.2, 1.2, n)
     kp, ki = gains
     params = PIParams(kp=kp, ki=ki, lo=0.0, hi=1.0, t_track=15.0, anti_windup=aw)
