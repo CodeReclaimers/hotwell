@@ -239,7 +239,7 @@ class SensorBank:
             s = self.spec[name]
             v = truth[name]
             f = self.faults.get(name)
-            active = f is not None and f.t_start <= t < f.t_end
+            active = f is not None and f.t_start - 1e-9 <= t < f.t_end - 1e-9
             if active and name in self.protected:
                 prot[name] = self._fault_free(i, s, v, noise_vec)
             if not active:

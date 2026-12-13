@@ -72,7 +72,10 @@ def test_new_set_load_replaces_active_ramp_from_current_value():
 
 def test_step_set_load_without_ramp_is_unchanged_behaviour():
     sim = _sim([ScenarioEvent(5.0, "set_load", {"target": "nonvital", "p0": 54.0e6})])
-    while sim.t < 5.0:
+    # the event is applied at the start of the step that begins at t = 5.0, so
+    # take that step (sim.t is exact; "while sim.t < 5.0" used to take it only
+    # because the accumulated time read 4.99999...)
+    while sim.t < 5.0 + 0.5 * sim.dt:
         sim.step()
     assert sim.plant.loads.nonvital.p0 == 54.0e6
     assert not sim.load_driver.ramps

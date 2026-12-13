@@ -220,10 +220,12 @@ def test_envelope_reasons_for_vsd_and_vwd(steady_3e):
 # run to 120 s or plant death. They were first computed on the unmodified 0.4.1
 # tree (1077af5) and the D1 closure left them bit-identical; they were re-pinned
 # once for the joint steady-state solve, which moves every initial state by
-# about 2e-6 of span (step counts unchanged).
+# about 2e-6 of span (step counts unchanged), and turbine_trip once more for
+# exact timekeeping: the low-low level trip delay took one step too many, so
+# the run is 742 steps where it was 743.
 TWO_STATE_PINS = {
-    "turbine_trip": ({"trips.manual_turbine": True}, 743,
-                     "320ad030b311ff4bde6cbac0d33ab46ab3513b7a145a4da24979288f57516b60"),
+    "turbine_trip": ({"trips.manual_turbine": True}, 742,
+                     "5692b752c74211c3ada7334404064700e91525190488603c57e5b6b3e25e435a"),
     "nonvital_shed": ({"loads.nonvital.connect": False}, 2400,
                       "1f779223667a7755f0cee5cf64f9ff34f0e63b739858dee9ebf4d0934e31d9f4"),
 }

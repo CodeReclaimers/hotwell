@@ -77,7 +77,9 @@ class ProtectionEngine:
             if met:
                 if st.met_since is None:
                     st.met_since = t
-                if st.state == CLEAR and (t - st.met_since) >= c.delay:
+                # t and met_since are both step counts times dt, so their
+                # difference is the delay to within round-off; 1e-9 s absorbs it
+                if st.state == CLEAR and (t - st.met_since) >= c.delay - 1e-9:
                     st.state = ACTIVE
                     st.latched = c.latching
                     self._fire(c, t, fired)

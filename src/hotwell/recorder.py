@@ -9,10 +9,11 @@ action replays in live order. `load_scenario` sorts stably, and every record
 of one tick shares one stamp.
 
 Stamps are **half a tick early**: (tick - 1/2)*dt. `step()` fires events
-on `ev.t <= sim.t + 1e-9`, where `sim.t` is an accumulated sum of dt whose
-error grows with run length (the panel measured -1.089e-9 s at 36 000 ticks;
-a 24 h run is 1.728 M ticks). An exact stamp would fire some events one step
-late; half a tick early leaves 0.025 s of margin either way. Reference:
+on `ev.t <= sim.t + 1e-9`. Through 0.4.1 `sim.t` was an accumulated sum of dt
+whose error grew with run length (the panel measured -1.089e-9 s at 36 000
+ticks), so an exact stamp fired some events one step late; half a tick early
+leaves 0.025 s of margin either way. Since 0.5 `sim.t` is `tick * dt` and the
+margin is no longer needed, but the stamps are kept as they are. Reference:
 hotwell-panel `sessionlog.py`. This is new core code; the panel adopting it
 is a separate panel task.
 """

@@ -79,6 +79,7 @@ class Simulator:
         self.rng = np.random.default_rng(seed)
         self.streams = StreamBank(seed)
         self.dt = DT
+        self.tick = 0   # steps taken; time is tick * dt, never an accumulated sum
         self.t = 0.0
         self.y = self.plant.registry.initial_vector()
         self.disc = Discrete()
@@ -452,7 +453,8 @@ class Simulator:
         if why is not None:
             return self._end_at_envelope(why)
         self.y = y_new
-        self.t += self.dt
+        self.tick += 1
+        self.t = self.tick * self.dt
         # 4. event layer — protection acts on this step's sensed values (D11)
         sensed = self._sample(aux)
         fired = self.engine.evaluate(self.t, sensed, self._channels())
@@ -686,6 +688,7 @@ class Simulator:
         lcv_x = float(u_sol[reg.n])
 
         # --- controllers bumpless at solved outputs
+        self.tick = 0   # steps taken; time is tick * dt, never an accumulated sum
         self.t = 0.0
         cmds = Commands(fw_cmd=float(self.y[i_fw]),
                         throttle_cmd=float(self.y[i_thr]),
