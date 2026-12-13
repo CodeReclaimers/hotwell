@@ -54,7 +54,9 @@ def test_ab_3e_slow_level_mode_is_damped():
     in 0.3.0; it was a strict xfail here). Reduced model: unstable iff
     Ti = kp/ki < kappa*rhoA ~ 116 s. Retuned to kp 30 / ki 0.075 (Ti 400 s).
     Gate: residual oscillation in the last 2 h < 10 % of the first peak, and a
-    positive damping estimate."""
+    positive damping estimate. The estimate is the half cycle that starts at
+    the LARGEST extremum: since the D1 drum closure the level swells before
+    the slow mode begins, and the first extremum is that swell."""
     r = level_mode_ringdown.ringdown("astrom_bell", None, hours=6.0)
     print(f"\nfirst extrema {[(round(t), round(x * 1e3, 1)) for t, x in r['extrema'][:4]]}; "
           f"zeta (half cycle) {r['zeta_half_cycle']}; late/first {r['late_over_first_peak']:.3f}; "
