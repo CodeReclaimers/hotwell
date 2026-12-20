@@ -52,13 +52,15 @@ def test_protection_transmitter_is_the_sensed_value_without_a_fault():
 def test_level_fault_on_control_transmitter_no_longer_blinds_hihi(kind):
     """The 0.4.0 failure: a fault on the drum-level transmitter fed both the
     level control and the HIHI/LOLO trips, so the drum could overfill without a
-    trip. bias: -0.2 m makes control overfeed. stuck: the reading is frozen
+    trip. bias: -0.35 m makes control overfeed by more than the +0.3 m trip
+    margin (it was -0.2 m, which relied on the level overshooting; under the
+    residence-time drum closure the level settles at the bias without overshoot). stuck: the reading is frozen
     and the feed demand is pushed up (a manual feed-valve step) so the level
     climbs while the frozen transmitter shows nothing. Either way HIHI must
     trip the turbine on the protection transmitter at true level > +0.3 m."""
     sim = _sim(three_element=False)
     if kind == "bias":
-        sim.sensors.faults["drum_level"] = SensorFault(kind="bias", bias=-0.2, t_start=0.0)
+        sim.sensors.faults["drum_level"] = SensorFault(kind="bias", bias=-0.35, t_start=0.0)
     else:
         sim.sensors.faults["drum_level"] = SensorFault(kind="stuck", t_start=0.0)
         sim.apply_actions({"loop.drum_level.mode": "manual"})
