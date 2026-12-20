@@ -1,0 +1,181 @@
+"""Neither the deaerator nor the hotwell can be drawn below empty.
+
+Below the tank bottom the free surface is in the pump suction pipe (flow area
+`a_suction`), so suction head falls with every kilogram drawn; the pumps'
+cavitation model then collapses the delivered head and the flow stops. A
+negative mass state is the water missing from that pipe and cannot go below
+-rho * a_suction * z (the pipe drained down to the pump inlet).
+
+The bound is physical: it holds with the suction trips blinded.
+
+Every test prints what it measured.
+"""
+import pytest
+
+from hotwell.plant import load_config
+from hotwell.scenario import Scenario, ScenarioEvent
+from hotwell.simulator import Simulator
+
+from test_golden_hashes import FIDELITIES
+
+RHO_C = 992.6   # kg/m3, condensate at about 39 degC (only used for test bounds)
+
+
+def _sim(fidelity: str, mw: float, events, max_t: float) -> Simulator:
+    cfg = load_config()
+    model, three_element = FIDELITIES[fidelity]
+    cfg["drum"]["model"] = model
+    cfg["control"]["drum_level"]["three_element"] = three_element
+    sc = Scenario(name="vessel_bounds", seed=1, load_mw=mw, mode="islanded",
+                  events=tuple(sorted(events, key=lambda e: e.t)), max_t=max_t)
+    sim = Simulator(cfg, scenario=sc)
+    sim.initialize_steady_state(mw)
+    return sim
+
+
+def _leg_mass(sim) -> tuple[float, float]:
+    """Water held by each suction pipe between tank bottom and pump inlet [kg]."""
+    da, co = sim.plant.deaerator, sim.plant.condenser
+    return da.rho * da.p.a_suction * da.p.z_da, RHO_C * co.p.a_suction * co.p.z_hw
+
+
+def _run(sim, until: float) -> dict:
+    reg = sim.plant.registry
+    i_da, i_hw = reg.index("da.M"), reg.index("hotwell.M")
+    out = {"da_min": float("inf"), "hw_min": float("inf"), "hw_max": -float("inf")}
+    while sim.t < until - 0.5 * sim.dt:
+        obs = sim.step()
+        out["da_min"] = min(out["da_min"], sim.y[i_da])
+        out["hw_min"] = min(out["hw_min"], sim.y[i_hw])
+        out["hw_max"] = max(out["hw_max"], sim.y[i_hw])
+        if obs.plant_dead or obs.envelope_exit is not None:
+            break
+    out["first_out"] = [(round(t, 2), c) for t, c in sim.engine.first_out]
+    out["t_end"] = sim.t
+    out["dead"] = sim.disc.plant_dead
+    return out
+
+
+def _stuck(*names):
+    return [ScenarioEvent(10.0, "sensor_fault", {"target": n, "kind": "stuck"})
+            for n in names]
+
+
+CP1_TRIP = ScenarioEvent(300.0, "trip_pump", {"target": "cp1", "reason": "overload"})
+FP_SUCTION = ("fp1_npsh_margin", "fp2_npsh_margin")
+ALL_SUCTION = FP_SUCTION + ("cp1_npsh_margin", "cp2_npsh_margin")
+
+
+# ------------------------------------------------------------- level laws
+
+def test_deaerator_level_continues_into_the_suction_pipe():
+    sim = _sim("two_state_1e", 60.0, [], 10.0)
+    da = sim.plant.deaerator
+    y = list(sim.y)
+    leg = da.rho * da.p.a_suction * da.p.z_da
+    rows = []
+    for m, want in ((da.m_nominal(), da.p.level_nominal),
+                    (1.0, 1.0 / (da.rho * da.p.area)),
+                    (0.0, 0.0),
+                    (-0.5 * leg, -0.5 * da.p.z_da),
+                    (-leg, -da.p.z_da),
+                    (-3.0 * leg, -da.p.z_da)):
+        y[da.i_m] = m
+        got = da.level_abs(y)
+        rows.append((m, got, want))
+        assert got == pytest.approx(want, abs=1e-12)
+    print(f"\nDA: a_suction {da.p.a_suction} m2, z_da {da.p.z_da} m, pipe holds {leg:.1f} kg; "
+          f"(mass kg, level m, expected m): {[(round(a, 1), round(b, 4), round(c, 4)) for a, b, c in rows]}")
+
+
+def test_hotwell_level_continues_into_the_suction_pipe():
+    sim = _sim("two_state_1e", 60.0, [], 10.0)
+    co = sim.plant.condenser
+    y = list(sim.y)
+    leg = RHO_C * co.p.a_suction * co.p.z_hw
+    rows = []
+    for m, want in ((co.m_nominal(RHO_C), co.p.hw_level_nominal),
+                    (0.0, 0.0),
+                    (-0.5 * leg, -0.5 * co.p.z_hw),
+                    (-leg, -co.p.z_hw),
+                    (-3.0 * leg, -co.p.z_hw)):
+        y[co.i_m] = m
+        got = co.level_abs(y, RHO_C)
+        rows.append((m, got, want))
+        assert got == pytest.approx(want, abs=1e-12)
+    print(f"\nhotwell: a_suction {co.p.a_suction} m2, z_hw {co.p.z_hw} m, pipe holds {leg:.1f} kg; "
+          f"(mass kg, level m, expected m): {[(round(a, 1), round(b, 4), round(c, 4)) for a, b, c in rows]}")
+
+
+# ------------------------------------------------------------- deaerator
+
+@pytest.mark.parametrize("fidelity", list(FIDELITIES))
+@pytest.mark.parametrize("mw", [36.0, 45.0])
+def test_part_load_cp_trip_ends_when_the_deaerator_is_empty(fidelity, mw):
+    """CP-1 trips at 300 s, nobody acts. At part load the feed pump used to run
+    on an empty deaerator indefinitely; now it loses suction and trips."""
+    sim = _sim(fidelity, mw, [CP1_TRIP], 1800.0)
+    da_leg, hw_leg = _leg_mass(sim)
+    r = _run(sim, 1800.0)
+    fp = [t for t, c in r["first_out"] if c == "FP1_SUCTION"]
+    print(f"\n{fidelity} {mw:.0f} MW: da.M min {r['da_min']:+.1f} kg (pipe holds {da_leg:.1f}); "
+          f"hotwell.M max {r['hw_max']:+.1f} kg; end {r['t_end']:.2f} s dead {r['dead']}; "
+          f"first_out {r['first_out'][:5]}")
+    assert r["da_min"] >= -da_leg
+    assert fp and fp[0] - 300.0 < 240.0
+    assert r["dead"]
+
+
+@pytest.mark.parametrize("fidelity", list(FIDELITIES))
+def test_deaerator_bound_holds_with_the_suction_trips_blind(fidelity):
+    """Same casualty at 45 MW with both feed-pump suction instruments stuck:
+    no suction trip can fire, the pumps still cannot draw from an empty pipe."""
+    sim = _sim(fidelity, 45.0, _stuck(*FP_SUCTION) + [CP1_TRIP], 1800.0)
+    da_leg, _ = _leg_mass(sim)
+    r = _run(sim, 1800.0)
+    codes = [c for _, c in r["first_out"]]
+    print(f"\n{fidelity}: da.M min {r['da_min']:+.1f} kg (pipe holds {da_leg:.1f}); "
+          f"end {r['t_end']:.2f} s dead {r['dead']}; first_out {r['first_out'][:5]}")
+    assert "FP1_SUCTION" not in codes and "FP2_SUCTION" not in codes
+    assert r["da_min"] >= -da_leg
+    assert r["dead"]
+
+
+# ------------------------------------------------------------- hotwell
+
+def _drain_events(leak: float):
+    return [ScenarioEvent(5.0, "actuator_stuck", {"target": "makeup_valve"}),
+            ScenarioEvent(10.0, "tube_leak", {"m_dot_design": leak})]
+
+
+def test_hotwell_cannot_be_drawn_below_empty():
+    """Makeup stuck shut and a 12 kg/s tube leak at 36 MW drain the hotwell."""
+    sim = _sim("two_state_1e", 36.0, _drain_events(12.0), 3600.0)
+    da_leg, hw_leg = _leg_mass(sim)
+    r = _run(sim, 3600.0)
+    print(f"\nhotwell.M min {r['hw_min']:+.1f} kg (pipe holds {hw_leg:.1f}); da.M min "
+          f"{r['da_min']:+.1f} kg (pipe holds {da_leg:.1f}); end {r['t_end']:.2f} s dead "
+          f"{r['dead']}; first_out {r['first_out'][:5]}")
+    assert r["hw_min"] >= -hw_leg
+    assert r["da_min"] >= -da_leg
+    assert r["first_out"][0][1] == "CP1_SUCTION"
+    assert r["dead"]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("fidelity", list(FIDELITIES))
+@pytest.mark.parametrize("leak", [8.0, 12.0])
+@pytest.mark.parametrize("blind", [False, True])
+def test_hotwell_drain_bounds(fidelity, leak, blind):
+    """The drain casualty across both drum models and two leak sizes, with and
+    without all four suction instruments stuck."""
+    ev = _drain_events(leak) + (_stuck(*ALL_SUCTION) if blind else [])
+    sim = _sim(fidelity, 36.0, ev, 3600.0)
+    da_leg, hw_leg = _leg_mass(sim)
+    r = _run(sim, 3600.0)
+    print(f"\n{fidelity} leak {leak} blind {blind}: hotwell.M min {r['hw_min']:+.1f} kg "
+          f"(pipe holds {hw_leg:.1f}); da.M min {r['da_min']:+.1f} kg (pipe holds "
+          f"{da_leg:.1f}); end {r['t_end']:.2f} s dead {r['dead']}; first_out {r['first_out'][:5]}")
+    assert r["hw_min"] >= -hw_leg
+    assert r["da_min"] >= -da_leg
+    assert r["dead"]

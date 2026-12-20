@@ -22,6 +22,7 @@ class CondenserParams:
     a_hotwell: float      # hotwell waterplane area [m2]
     hw_level_nominal: float  # nominal hotwell depth above its bottom [m]
     z_hw: float           # hotwell bottom elevation above CP suction [m]
+    a_suction: float      # flow area of the CP suction pipe below the hotwell [m2]
     hw_level_init: float  # level the plant starts at, relative to nominal [m]
 
 
@@ -41,8 +42,18 @@ class Condenser:
             * (m_exhaust / self.p.m_exh_rated) + air_ingress
 
     def level_abs(self, y: list[float], rho: float) -> float:
-        """Hotwell level above hotwell bottom [m]."""
-        return y[self.i_m] / (rho * self.p.a_hotwell)
+        """Free-surface height above the hotwell bottom [m].
+
+        With the hotwell empty (hotwell.M < 0) the surface is in the condensate
+        pump suction pipe, flow area a_suction: the head on the pumps falls
+        with every kilogram drawn, down to -z_hw (pipe drained to the pump
+        inlet). A negative hotwell.M is the water missing from that pipe.
+        """
+        m = y[self.i_m]
+        if m >= 0.0:
+            return m / (rho * self.p.a_hotwell)
+        lvl = m / (rho * self.p.a_suction)
+        return lvl if lvl > -self.p.z_hw else -self.p.z_hw
 
     def level_rel(self, y: list[float], rho: float) -> float:
         """Hotwell level relative to nominal [m]."""

@@ -77,6 +77,9 @@ condenser:
   hw_level_nominal: 1.0   # m above hotwell bottom (0.5 m of level = 7.9 t = 103 s of
                           #   rated condensate; rule >= 45 s)
   z_hw: 3.0               # m — hotwell bottom above CP suction
+  a_suction: 0.10         # m2 — CP suction pipe (350 mm bore). Below the hotwell bottom the
+                          #   water surface is in this pipe: about 100 kg per metre of
+                          #   suction head, 298 kg down to the pump inlet
   hw_level_init: 0.07     # m above nominal — the plant starts mid-band: the drum circuit
                           #   holds more water at low load, so over 36-66 MW the hotwell
                           #   swings about -0.27..+0.13 m around its starting level
@@ -86,6 +89,9 @@ deaerator:
   area: 3.0               # m2
   level_nominal: 2.5      # m above tank bottom (~79 s of rated feed to low-suction)
   z_da: 11.0              # m — tank bottom above FP suction
+  a_suction: 0.07         # m2 — FP suction downcomer (300 mm bore). Below the tank bottom
+                          #   the water surface is in this pipe: about 66 kg per metre of
+                          #   suction head, 731 kg down to the pump inlet
 
 loads:
   vital_p0: 12.0e+6       # W at rated (placeholder; init sets blocks to load_mw

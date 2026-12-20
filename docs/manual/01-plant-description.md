@@ -82,6 +82,13 @@ the condensate and feed systems: losing all condensate flow drains it, and
 the feed pumps' suction margin (NPSH) falls with DA level.
 <!-- src: src/hotwell/components/deaerator.py::Deaerator.m_pegging -->
 
+Neither the deaerator nor the hotwell can be drawn below empty. Once a tank
+is empty the water surface is in the pump suction pipe, the suction margin
+collapses within a few seconds, and the pump stops delivering whether or not
+its suction trip acts.
+<!-- src: src/hotwell/components/deaerator.py::Deaerator.level_abs -->
+<!-- src: src/hotwell/components/condenser.py::Condenser.level_abs -->
+
 **Feedwater system.** Two 100 % feed pumps in parallel; one normally runs. The
 drum level loop positions the FRV. Neither pump starts automatically: a
 standby pump runs only when an operator starts it.

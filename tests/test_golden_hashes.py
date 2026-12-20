@@ -61,6 +61,12 @@ RE-PINNED, OBSERVATION_SPEC grew by 2 instruments (spill_flow,
 spill_valve_pos). All six STATE goldens and step counts are unchanged
 (scripts/golden_hashes.py before and after): the spill valve passes no flow in
 any canonical scenario.
+
+Vessel lower bounds (2026-12-20): the two_state_1e cp1_trip_unrecovered entry
+RE-PINNED, deliberately (8555 -> 8543 steps): it is the one canonical run that
+empties the deaerator (da.M reached -141.8 kg), and below the tank bottom the
+water surface is now in the feed pump suction pipe, so the pump loses suction
+sooner. The other five entries never reach an empty vessel and are unchanged.
 """
 import pytest
 
@@ -77,9 +83,9 @@ FIDELITIES = {
 # (fidelity, scenario) -> (steps, state_history_hash, observation_hash)
 GOLDEN = {
     ("two_state_1e", "cp1_trip_unrecovered"): (
-        8555,
-        "be63f296542e5c4620a8a0531e12c232ae3d001cd1b395c66dd1930be8ecd7c3",
-        "3726160f769fa576c0f0b28046bf29f51f6f42abb37ec1b761f2cad73d42ac5e"),
+        8543,
+        "cc3d3661be3449814907428fff0b0bd6aefd253d2e6853142c17fba5ba577432",
+        "ccf9d80f38c1d5bd5ebe0a9f5de4851d08aa1d7c4f24edfb2210a4ef31f69dcd"),
     ("two_state_1e", "cp1_trip_recovered"): (
         18000,
         "6aa37010cfb2638fefa8281f3ce8f7ea5525790810bff286721a177546d8142f",

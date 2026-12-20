@@ -20,6 +20,7 @@ class DeaeratorParams:
     area: float           # tank waterplane area [m2]
     level_nominal: float  # normal level above tank bottom [m]
     z_da: float           # tank bottom elevation above feed pump suction [m]
+    a_suction: float      # flow area of the FP suction downcomer below the tank [m2]
 
 
 class Deaerator:
@@ -37,9 +38,18 @@ class Deaerator:
         return self.rho * self.p.area * self.p.level_nominal
 
     def level_abs(self, y: list[float]) -> float:
-        """Level above tank bottom [m] (floored at empty)."""
-        lvl = y[self.i_m] / (self.rho * self.p.area)
-        return lvl if lvl > 0.0 else 0.0
+        """Free-surface height above the tank bottom [m].
+
+        With the tank empty (da.M < 0) the surface is in the feed pump suction
+        downcomer, flow area a_suction: the static head on the pumps falls
+        with every kilogram drawn, down to -z_da (downcomer drained to the pump
+        inlet). A negative da.M is the water missing from the downcomer.
+        """
+        m = y[self.i_m]
+        if m >= 0.0:
+            return m / (self.rho * self.p.area)
+        lvl = m / (self.rho * self.p.a_suction)
+        return lvl if lvl > -self.p.z_da else -self.p.z_da
 
     def level_rel(self, y: list[float]) -> float:
         """Level relative to normal [m]."""
