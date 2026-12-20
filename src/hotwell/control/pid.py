@@ -17,9 +17,9 @@ class PIParams:
     hi: float      # output high limit
     t_track: float  # anti-windup tracking time [s]
     #: "backcalc" (default, all phase-1 loops): back-calculation tracking.
-    #: "conditional" (0.4.0 M5b, hotwell makeup loop): freeze the integrator
-    #: while the output is clamped and the error would drive it further into
-    #: the limit. Back-calculation lets the integrator absorb -kp*e during a
+    #: "conditional" (0.4.0 M5b, hotwell makeup loop): no integration while
+    #: the output is clamped and the error would drive it further into the
+    #: limit (I frozen at hi, zeroed at lo; see PI). Back-calculation lets the integrator absorb -kp*e during a
     #: long saturation, so a loop that normally sits at a limit (makeup valve
     #: closed) kicks open when its error later shrinks (found by M5b gate G1).
     #: "Further into the limit" is the direction of the integrator increment
@@ -34,9 +34,10 @@ class PI:
     u_raw = kp*e + I;  u = clamp(u_raw);  I += (ki*e + (u - u_raw)/t_track)*dt
 
     or, with anti_windup = "conditional": I += ki*e*dt unless the output is
-    clamped at lo with d < 0, or at hi with d > 0 (then I is frozen), where
-    d = e for ki >= 0 and d = -e for ki < 0 (reverse-acting), i.e. d has the
-    sign of the increment ki*e. For ki >= 0 this is the original rule exactly.
+    clamped at hi with d > 0 (then I is frozen) or at lo with d < 0 (then
+    I = 0: a shut valve reopens at its setpoint), where d = e for ki >= 0 and
+    d = -e for ki < 0 (reverse-acting), i.e. d has the sign of the increment
+    ki*e. Through 0.4.1 I was frozen at lo as well.
 
     Manual mode tracks I = u - kp*e (bumpless return to auto), except on a
     "conditional" loop whose output is at a limit that kp*e alone would hold:
@@ -91,7 +92,15 @@ class PI:
             # d: direction the integrator would move (sign of ki*e, without
             # forming the product, so ki >= 0 compares e itself as before)
             d = -e if self.p.ki < 0.0 else e
-            if not ((u_raw <= self.p.lo and d < 0.0) or (u_raw >= self.p.hi and d > 0.0)):
+            if u_raw <= self.p.lo and d < 0.0:
+                # Shut, and the error holds it shut: I = 0, so the valve next
+                # opens AT the setpoint. Left frozen, I kept the value it had
+                # when the valve shut and moved the opening point by I/kp
+                # (a little after ordinary regulation, by the whole distance
+                # to the setpoint after a bumpless return from a part-open
+                # manual command). The output is lo either way.
+                self.integ = 0.0
+            elif not (u_raw >= self.p.hi and d > 0.0):
                 self.integ += self.p.ki * e * dt
         else:
             self.integ += (self.p.ki * e + (u - u_raw) / self.p.t_track) * dt

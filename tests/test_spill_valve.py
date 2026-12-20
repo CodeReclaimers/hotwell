@@ -183,8 +183,8 @@ def test_overfill_spills_the_surplus_and_settles_at_the_setpoint(fidelity, eco):
     assert hi_last is None or hi_last < t[-1] - 1200.0
     # Measured 2026-12-13 with the 16 m2 hotwell: -9.1 .. -9.8 mm over the four
     # variants (-7.5 .. -8.8 mm at 8 m2 with a 3 t surplus). The loop
-    # closes BELOW its setpoint: the integrator is frozen at the value it held
-    # when the output reached 0, and the level stops at sp - I/|kp|.
+    # closes BELOW its setpoint: the valve shuts when kp*e + I reaches 0, which
+    # is at sp - I/|kp| (I is then zeroed, so it REOPENS at the setpoint).
     assert abs(lvl_mean - sp) < 0.01
     assert rep.mass_spill_integrated == pytest.approx(surplus, rel=0.02)
     assert abs(rep.mass_drift_frac) < 1e-6
@@ -306,7 +306,10 @@ def _old_update(pi: PI, pv: float, dt: float) -> float:
     return u
 
 
-@pytest.mark.parametrize("aw", ["conditional", "backcalc"])
+# "conditional" is no longer compared: its manual tracking at a limit and its
+# behaviour while shut in auto (I = 0, was frozen) both changed on purpose
+# after this test was written; tests/test_hotwell_auto_return.py covers them.
+@pytest.mark.parametrize("aw", ["backcalc"])
 @pytest.mark.parametrize("gains", [(13.0, 0.044), (3.0, 0.05), (0.0, 0.0)],
                          ids=["makeup", "drum_level", "stub"])
 def test_positive_gain_loops_are_bit_identical_to_the_old_formula(aw, gains):
@@ -317,12 +320,6 @@ def test_positive_gain_loops_are_bit_identical_to_the_old_formula(aw, gains):
     pv = -0.45 + 0.6 * np.sin(np.arange(n) * 2e-4) + rng.normal(0.0, 1e-3, n)
     pv[1000:1100] = -0.45
     mode = np.where((np.arange(n) // 5000) % 4 == 3, "manual", "auto")
-    if aw == "conditional":
-        # Manual tracking on a conditional loop changed after this test was
-        # written (I = 0 at a limit the proportional term holds; see
-        # test_hotwell_auto_return.py), so the old formula is the reference
-        # in auto only. Back-calculation loops keep the manual segments.
-        mode = np.full(n, "auto")
     man = rng.uniform(-0.2, 1.2, n)
     kp, ki = gains
     params = PIParams(kp=kp, ki=ki, lo=0.0, hi=1.0, t_track=15.0, anti_windup=aw)

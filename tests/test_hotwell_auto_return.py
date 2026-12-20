@@ -176,3 +176,97 @@ def test_plant_load_drop_after_a_manual_spell_admits_no_makeup():
     assert lo > pi.sp
     assert mu_max == 0.0
     assert sim.audit_acc.makeup_kg == 0.0
+
+
+# ------------------------------------------------- shut in auto: integrator reset
+#
+# The two cases the manual rule above cannot reach. Rule under test: in auto,
+# while a "conditional" loop's output is clamped at lo and the error drives it
+# further in, I = 0 (it was: I frozen at whatever it held when the valve shut).
+
+@pytest.mark.parametrize("name,loop,direction", [
+    ("makeup", MAKEUP, -1.0),
+    ("spill", SPILL, +1.0),
+])
+def test_part_open_by_hand_then_auto_is_bumpless_and_ends_with_the_opening_point_at_the_setpoint(
+        name, loop, direction):
+    pi = _pi(**loop)
+    pv = 0.07
+    _manual(pi, 0.5, pv)
+    u_first = pi.update(pv, DT)
+    n_shut = None
+    for k in range(20000):                 # level held: the loop winds the valve shut
+        if pi.update(pv, DT) == 0.0:
+            n_shut = k + 2
+            break
+    i_shut = pi.integ
+    pv_open = _opening_pv(pi, pv, direction)
+    print(f"\n{name}: manual at 0.5 with level {pv:+.2f} m; first auto output {u_first:.6f}; "
+          f"shut after {n_shut * DT:.1f} s in auto; I once shut {i_shut}; "
+          f"valve next opens at level {pv_open:+.4f} m (setpoint {loop['sp']:+.2f})")
+    assert abs(u_first - 0.5) <= abs(loop["ki"] * (loop["sp"] - pv)) * DT + 1e-12
+    assert n_shut is not None
+    assert i_shut == 0.0
+    assert abs(pv_open - loop["sp"]) <= 1.5e-3
+
+
+@pytest.mark.parametrize("name,loop,direction", [
+    ("makeup", MAKEUP, -1.0),
+    ("spill", SPILL, +1.0),
+])
+def test_after_regulating_in_auto_the_valve_reopens_at_the_setpoint(name, loop, direction):
+    """Ordinary auto: 200 s with the level 5 mm on the open side (the integrator
+    builds), then the level goes back into the band and the valve shuts."""
+    pi = _pi(**loop)
+    pv_reg = loop["sp"] + direction * 5.0e-3
+    for _ in range(4000):
+        pi.update(pv_reg, DT)
+    i_reg, u_reg = pi.integ, pi.output
+    pv_band = loop["sp"] - direction * 0.10
+    u_band = pi.update(pv_band, DT)
+    i_shut = pi.integ
+    pv_open = _opening_pv(pi, pv_band, direction)
+    print(f"\n{name}: 200 s at {pv_reg:+.3f} m: output {u_reg:.4f}, I {i_reg:.4f}; level to "
+          f"{pv_band:+.2f} m: output {u_band}, I {i_shut}; valve next opens at "
+          f"{pv_open:+.4f} m (setpoint {loop['sp']:+.2f}; frozen I would give "
+          f"{loop['sp'] + i_reg / loop['kp']:+.4f})")
+    assert i_reg > 0.03 and u_reg > 0.0
+    assert u_band == 0.0
+    assert i_shut == 0.0
+    assert abs(pv_open - loop["sp"]) <= 1.5e-3
+
+
+def test_integrator_still_runs_while_shut_with_the_error_asking_to_open():
+    """Shut, but the level is on the OPEN side of the setpoint (a large negative
+    integrator from tracking): no reset, the integrator works its way back."""
+    pi = _pi(**MAKEUP)
+    _manual(pi, 0.0, -0.60)                # I = -kp*e = -7.8
+    i0 = pi.integ
+    for _ in range(200):
+        pi.update(-0.60, DT)
+    print(f"\nmakeup shut at level -0.60 m: I {i0:+.4f} -> {pi.integ:+.4f} after 10 s "
+          f"(ki*e*t = {MAKEUP['ki'] * 0.30 * 10.0:+.4f})")
+    assert pi.integ == pytest.approx(i0 + MAKEUP["ki"] * 0.30 * 10.0, abs=1e-9)
+
+
+def test_plant_spill_part_open_by_hand_then_auto_spills_nothing_once_shut():
+    sim = _sim()
+    pi = sim.control.hotwell_spill
+    sim.step({"loop.hotwell_spill.mode": "manual", "spill_valve.manual_cmd": 0.5})
+    for _ in range(199):
+        sim.step()
+    sim.step({"loop.hotwell_spill.mode": "auto"})
+    u_first = sim.commands.spill_x
+    t_shut = kg_shut = None
+    while sim.t < 3600.0 - 0.5 * sim.dt:
+        sim.step()
+        if t_shut is None and sim.commands.spill_x == 0.0:
+            t_shut, kg_shut = sim.t, sim.audit_acc.spill_kg
+    print(f"\nspill 10 s in manual at 0.5, auto at 10.05 s (first auto command {u_first:.4f}); "
+          f"shut at {t_shut} s having spilled {kg_shut:.1f} kg; at {sim.t:.0f} s: level "
+          f"{sim.last_aux.hw_level_rel:+.4f} m, spilled {sim.audit_acc.spill_kg:.1f} kg, I {pi.integ}, "
+          f"opening point {pi.sp + pi.integ / pi.p.kp:+.4f} m")
+    assert abs(u_first - 0.5) < 0.05
+    assert t_shut is not None and t_shut < 120.0
+    assert pi.integ == 0.0
+    assert sim.audit_acc.spill_kg == kg_shut
