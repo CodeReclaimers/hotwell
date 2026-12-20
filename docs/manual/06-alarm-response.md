@@ -314,12 +314,21 @@ Hotwell level is low.
 **Window:** HOTWELL LVL / HIGH · **Condition:** `hotwell_level` > 0.5 m (> 19.7 in) for 5 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_HOTWELL_HI -->
 
-Hotwell level is high.
+Hotwell level is high. The lowest condenser tubes are 1.0 m above the normal
+level (+1.0 m on the instrument). Water above that covers condensing
+surface and condenser pressure rises, slowly at first and then steeply:
+COND_P_HI comes in with about three quarters of the bundle covered at rated
+load, and the low-vacuum turbine trip (COND_P_HIHI) follows. Near full load
+the turbine loses output first and the under-frequency load shed (UF_SHED)
+can come in before the trip. With the bundle fully covered the condenser is
+at atmospheric pressure and water is lost through the relief on the hood.
+<!-- src: src/hotwell/components/condenser.py::Condenser.p_cond -->
 
 **Probable causes**
 
 - Condensate not being removed: condensate pump tripped, or DA LCV not opening.
 - Inventory moved out of the drum into the hotwell.
+- Makeup valve open with the spill valve shut or unable to keep up.
 
 **Actions**
 

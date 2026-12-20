@@ -80,6 +80,16 @@ condenser:
   a_suction: 0.10         # m2 — CP suction pipe (350 mm bore). Below the hotwell bottom the
                           #   water surface is in this pipe: about 100 kg per metre of
                           #   suction head, 298 kg down to the pump inlet
+  tube_bottom: 2.0        # m above hotwell bottom (+1.0 m on the level instrument): the
+                          #   lowest tube row. Water above it covers condensing surface.
+  bundle_height: 2.5      # m — tube bundle height; the shell is full 4.5 m above the bottom
+  p_relief: 101.325e+3    # Pa — atmospheric relief on the exhaust hood: condenser pressure
+                          #   cannot exceed it
+  shell_height: 4.7       # m above hotwell bottom — top of the shell: 0.2 m of hood above
+                          #   the bundle. Water above the bundle top leaves the cycle
+                          #   through the relief (weir law, as the deaerator overflow)
+  relief_capacity: 150.0  # kg/s of water with the shell full — more than rated exhaust
+                          #   plus the makeup valve wide open (87 kg/s)
   hw_level_init: 0.07     # m above nominal — the plant starts mid-band: the drum circuit
                           #   holds more water at low load, so over 36-66 MW the hotwell
                           #   swings about -0.27..+0.13 m around its starting level

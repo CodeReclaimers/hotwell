@@ -291,3 +291,179 @@ def test_deaerator_cannot_fill_past_its_top(fidelity, mw):
         assert abs(mean) < 1e-3
     assert not sim.disc.plant_dead
     assert not sim.engine.first_out
+
+
+# ------------------------------------------------------------- hotwell top
+
+def test_flooded_tubes_raise_condenser_pressure():
+    """Water above the lowest tube row covers condensing surface. The exposed
+    fraction (1 - f) must carry the same duty, so the load-dependent part of
+    the condenser pressure grows as 1/(1 - f), up to the atmospheric relief."""
+    sim = _sim("two_state_1e", 60.0, [], 10.0)
+    co = sim.plant.condenser
+    p = co.p
+    y = list(sim.y)
+    rows = []
+    for lvl, want in ((p.hw_level_nominal, 0.0), (p.tube_bottom, 0.0),
+                      (p.tube_bottom + 0.5 * p.bundle_height, 0.5),
+                      (p.tube_bottom + p.bundle_height, 1.0),
+                      (p.tube_bottom + 2.0 * p.bundle_height, 1.0)):
+        y[co.i_m] = co.rho_ref * p.a_hotwell * lvl
+        f = co.flooded_fraction(y)
+        rows.append((lvl, round(f, 6)))
+        assert f == pytest.approx(want, abs=1e-12)
+    m = p.m_exh_rated
+    dry = co.p_cond(m, 0.0)
+    assert co.p_cond(m, 0.0, 1.0, 0.0) == dry                      # bit-identical when dry
+    assert co.p_cond(m, 0.0, 1.0, 0.5) == pytest.approx(p.p0 + 2.0 * p.p_load_slope)
+    assert co.p_cond(m, 0.0, 1.0, 0.9) == pytest.approx(p.p0 + 10.0 * p.p_load_slope)
+    assert co.p_cond(m, 0.0, 1.0, 0.999) == p.p_relief             # capped
+    assert co.p_cond(m, 0.0, 1.0, 1.0) == p.p_relief
+    assert co.p_cond(0.0, 0.0, 1.0, 0.9) == p.p0                   # no steam, no effect
+    print(f"\ntube bottom {p.tube_bottom} m, bundle {p.bundle_height} m, relief "
+          f"{p.p_relief / 1e3:.1f} kPa; (level m, flooded fraction): {rows}; rated exhaust: "
+          f"dry {dry / 1e3:.2f} kPa, half flooded {co.p_cond(m, 0.0, 1.0, 0.5) / 1e3:.2f} kPa, "
+          f"90 % {co.p_cond(m, 0.0, 1.0, 0.9) / 1e3:.2f} kPa")
+    # the tubes start above the HOTWELL_HI alarm and inside the level instrument's range
+    assert p.hw_level_nominal + 0.5 < p.tube_bottom <= p.hw_level_nominal + 1.5
+
+
+def test_shell_spill_law():
+    """Water above the top of the tube bundle leaves through the atmospheric
+    relief on the hood: zero up to the bundle top, relief_capacity with the
+    shell full, 1.5-power weir law in between and beyond."""
+    sim = _sim("two_state_1e", 60.0, [], 10.0)
+    co = sim.plant.condenser
+    p = co.p
+    top = p.tube_bottom + p.bundle_height
+    y = list(sim.y)
+    rows = []
+    for lvl, want in ((p.hw_level_nominal, 0.0), (top, 0.0),
+                      (top + 0.25 * (p.shell_height - top), 0.125 * p.relief_capacity),
+                      (p.shell_height, p.relief_capacity),
+                      (top + 4.0 * (p.shell_height - top), 8.0 * p.relief_capacity)):
+        y[co.i_m] = co.rho_ref * p.a_hotwell * lvl
+        got = co.m_shell_spill(y)
+        rows.append((round(lvl, 3), round(got, 3)))
+        assert got == pytest.approx(want, abs=1e-9)
+    print(f"\nbundle top {top} m, shell top {p.shell_height} m, capacity "
+          f"{p.relief_capacity} kg/s; (level m, spill kg/s): {rows}")
+    assert p.shell_height > top
+    # more than the largest inflow the shell can see: rated exhaust plus the makeup
+    assert p.relief_capacity > p.m_exh_rated + sim.plant.cfg["makeup"]["capacity_design"]
+
+
+def _flood(fidelity: str, mw: float, start: str, max_t: float, blind: bool = False) -> dict:
+    """Makeup valve wide open and spill valve shut, both in manual: the hotwell
+    fills at the makeup capacity until something stops it. `start`: "normal",
+    "tubes" (lowest tube row) or "top" (98 % of the bundle covered). `blind`:
+    condenser pressure transmitter stuck, so the low-vacuum trip cannot fire."""
+    ev = _stuck("cond_pressure") if blind else []
+    sim = _sim(fidelity, mw, ev, max_t)
+    co = sim.plant.condenser
+    if blind:              # let the transmitter stick (10 s) before the water is raised
+        while sim.t < 12.0 - 0.5 * sim.dt:
+            sim.step()
+    if start == "tubes":   # skip the slow fill up to the lowest tube row
+        sim.y[co.i_m] = co.rho_ref * co.p.a_hotwell * co.p.tube_bottom
+    elif start == "top":
+        sim.y[co.i_m] = co.rho_ref * co.p.a_hotwell * (co.p.tube_bottom
+                                                       + 0.98 * co.p.bundle_height)
+    sim.audit_acc.reset(sim.t, sim.plant.total_water_mass(sim.y, sim.last_aux))
+    sim.step({"loop.hotwell_level.mode": "manual", "makeup_valve.manual_cmd": 1.0,
+              "loop.hotwell_spill.mode": "manual", "spill_valve.manual_cmd": 0.0})
+    bundle_kg = co.rho_ref * co.p.a_hotwell * (co.p.tube_bottom + co.p.bundle_height)
+    shell_kg = co.rho_ref * co.p.a_hotwell * co.p.shell_height
+    seen, m_max, p_max, spill_max = {}, 0.0, 0.0, 0.0
+    while sim.t < max_t - 0.5 * sim.dt:
+        obs = sim.step()
+        for aid, _ in obs.alarms:
+            seen.setdefault(aid, round(sim.t, 1))
+        m_max = max(m_max, sim.y[co.i_m])
+        p_max = max(p_max, sim.last_aux.p_cond)
+        spill_max = max(spill_max, sim.last_aux.m_shell_spill)
+        if obs.plant_dead or obs.envelope_exit is not None:
+            break
+    return dict(sim=sim, seen=seen, m_max=m_max, p_max=p_max, shell_kg=shell_kg,
+                bundle_kg=bundle_kg, spill_max=spill_max, audit=sim.audit(),
+                f_end=co.flooded_fraction(list(sim.y)),
+                first_out=[(round(t, 1), c) for t, c in sim.engine.first_out],
+                exit=sim.last_obs.envelope_exit)
+
+
+def _check_bound(r, label):
+    """The physical bound, whatever the protection did: the shell never fills,
+    and the water that left through the relief is in the mass audit."""
+    a, d = r["audit"], r["sim"].disc
+    print(f"\n{label}: alarms first seen {r['seen']}; first_out {r['first_out'][:3]}; "
+          f"end {r['sim'].t:.1f} s dead {d.plant_dead} mft {d.mft} envelope {r['exit']}; "
+          f"hotwell.M max {r['m_max']:.0f} kg (bundle top {r['bundle_kg']:.0f}, shell holds "
+          f"{r['shell_kg']:.0f}); flooded fraction at end {r['f_end']:.3f}; condenser "
+          f"pressure max {r['p_max'] / 1e3:.2f} kPa; shell spill max {r['spill_max']:.2f} kg/s, "
+          f"total {a.mass_shell_spill_integrated:.0f} kg; makeup total "
+          f"{a.mass_makeup_integrated:.0f} kg; mass drift {a.mass_drift_frac:+.2e}")
+    assert r["exit"] is None
+    assert r["m_max"] < r["shell_kg"]
+    # 1e-3 of about 100 t is 100 kg; a spill left out of the audit would show as
+    # 1.5 to 50 t. Not tighter because the safety valve cycles in these runs and
+    # its loss is integrated by an end-of-step rule: the drift (up to 19 kg) grows
+    # only while it cycles and not at all while the shell spills.
+    assert abs(a.mass_drift_frac) < 1e-3
+    # some protective action was taken: a trip, or the under-frequency load shed
+    assert r["first_out"] or "UF_SHED" in r["seen"]
+
+
+def _check_flood(r, label):
+    """The designed ending: the low-vacuum turbine trip, before the bundle is
+    fully covered, and the plant shut down."""
+    _check_bound(r, label)
+    assert r["first_out"][0][1] == "COND_P_HIHI"
+    assert r["seen"]["HOTWELL_HI"] < r["seen"]["COND_P_HI"] < r["seen"]["COND_P_HIHI"]
+    assert r["m_max"] < r["bundle_kg"]
+    assert r["spill_max"] == 0.0
+    assert r["sim"].disc.plant_dead
+
+
+def test_flooding_hotwell_trips_the_turbine_on_low_vacuum():
+    """60 MW, hotwell already at the lowest tube row. Condenser pressure climbs
+    as tubes are covered: COND_P_HI (12 kPa), then the COND_P_HIHI turbine trip
+    (18 kPa), with the shell not yet full."""
+    _check_flood(_flood("two_state_1e", 60.0, "tubes", 6000.0), "two_state_1e 60 MW from the tubes")
+
+
+@pytest.mark.parametrize("fidelity", list(FIDELITIES))
+def test_hotwell_cannot_fill_past_the_shell_top_with_the_vacuum_trip_blind(fidelity):
+    """60 MW, bundle 98 % covered, condenser pressure transmitter stuck: no
+    low-vacuum trip. The relief on the hood passes the surplus water."""
+    r = _flood(fidelity, 60.0, "top", 1500.0, blind=True)
+    _check_bound(r, f"{fidelity} 60 MW from 98 % covered, vacuum trip blind")
+    assert "COND_P_HIHI" not in [c for _, c in r["first_out"]]
+    if not r["sim"].disc.plant_dead:
+        assert r["spill_max"] > 0.0
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("fidelity", list(FIDELITIES))
+def test_flooding_from_normal_level_ends_in_the_low_vacuum_trip(fidelity):
+    """The whole casualty from the normal starting level, 36 MW."""
+    _check_flood(_flood(fidelity, 36.0, "normal", 12000.0), f"{fidelity} 36 MW from normal level")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("fidelity", list(FIDELITIES))
+def test_flooding_at_full_load_is_bounded(fidelity):
+    """66 MW from normal level. Rising back-pressure costs turbine output, so
+    the under-frequency load shed (UF_SHED) comes before the 18 kPa vacuum
+    trip; what follows differs by drum model. Required here: a protective
+    action, and the shell never full, to 12000 s."""
+    r = _flood(fidelity, 66.0, "normal", 12000.0)
+    _check_bound(r, f"{fidelity} 66 MW from normal level")
+    assert r["seen"]["HOTWELL_HI"] < r["seen"]["COND_P_HI"] < r["seen"]["UF_SHED"]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("fidelity", list(FIDELITIES))
+def test_flooding_with_the_vacuum_trip_blind_is_bounded(fidelity):
+    """60 MW from the lowest tube row with the transmitter stuck, to 9000 s."""
+    r = _flood(fidelity, 60.0, "tubes", 9000.0, blind=True)
+    _check_bound(r, f"{fidelity} 60 MW from the tubes, vacuum trip blind")

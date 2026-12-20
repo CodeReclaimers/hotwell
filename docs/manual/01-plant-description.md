@@ -90,6 +90,14 @@ its suction trip acts.
 The deaerator tank is 3.5 m tall and cannot be overfilled either: from
 0.8 m above the normal level it overflows to the condenser hotwell.
 <!-- src: src/hotwell/components/deaerator.py::Deaerator.m_overflow -->
+An overfilled hotwell floods the condenser: water above the lowest tube row
+covers condensing surface, condenser pressure rises, and the low-vacuum
+trip takes the turbine off before the bundle is covered. If filling goes on
+(the trip defeated, or the makeup valve still open after it), water above
+the top of the bundle leaves through the atmospheric relief on the exhaust
+hood and is lost from the cycle; the shell cannot fill.
+<!-- src: src/hotwell/components/condenser.py::Condenser.flooded_fraction -->
+<!-- src: src/hotwell/components/condenser.py::Condenser.m_shell_spill -->
 <!-- src: src/hotwell/components/condenser.py::Condenser.level_abs -->
 
 **Feedwater system.** Two 100 % feed pumps in parallel; one normally runs. The
@@ -131,7 +139,7 @@ standby pump runs only when an operator starts it.
 | Feed pumps (FP-1, FP-2), 2 x 100 % | 0.0916 m³/s service; shutoff head 1117 m; 962 m at service flow; motor 1000 kW; rated current 400 A |
 | Turbine | throttle k_t 1.1312e-05 kg/(s·Pa), rated position 0.85, specific work 780 kJ/kg at design, steam chest lag 0.4 s |
 | Generator / rotor | 75 MVA, H = 4.0 s, 60 Hz, 2-pole (3600 rpm) |
-| Condenser / hotwell | 5.5 kPa at zero exhaust + 1.5 kPa at rated exhaust; hotwell area 16.0 m², nominal level 1.0 m above bottom, 3.0 m above CP suction |
+| Condenser / hotwell | 5.5 kPa at zero exhaust + 1.5 kPa at rated exhaust; hotwell area 16.0 m², nominal level 1.0 m above bottom, 3.0 m above CP suction; lowest tube row 2.0 m above bottom, tube bundle 2.5 m tall, shell top 4.7 m above bottom |
 | Deaerator | fixed 150 kPa abs; area 3.0 m², nominal level 2.5 m, 11.0 m above FP suction; tank 3.5 m tall, overflow to the hotwell from 3.3 m |
 | Drum (two-state model) | 28.0 m³ total, 14.0 m³ liquid at NWL, waterplane 16.0 m² |
 | Firing | 280 MW fuel at 100 %, combustion efficiency 0.89 |

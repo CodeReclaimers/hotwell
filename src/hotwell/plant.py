@@ -106,6 +106,9 @@ class Aux:
     h_spill: float = 0.0   # [J/kg]
     # deaerator overflow -> hotwell (inside the cycle; leaves the DA at h_fw)
     m_da_overflow: float = 0.0   # [kg/s]
+    # water out of a full condenser shell through the hood relief (leaves the
+    # cycle at condensate enthalpy, h_spill)
+    m_shell_spill: float = 0.0   # [kg/s]
     # D2 optional economizer (0.0 when absent). q_fire above stays the TOTAL heat.
     q_eco: float = 0.0     # [W] share of q_fire absorbed by the economizer
     h_eco: float = 0.0     # [J/kg] economizer outlet = drum feed enthalpy
@@ -286,7 +289,8 @@ class Plant:
         m_thr = self.turbine.m_throttle(x_thr, p_drum)
         m_exh = self.turbine.m_chest_out(yl)
 
-        p_cond = self.condenser.p_cond(m_exh, disc.air_ingress, disc.fouling_factor)
+        p_cond = self.condenser.p_cond(m_exh, disc.air_ingress, disc.fouling_factor,
+                                       self.condenser.flooded_fraction(yl))
         t_c = sp.tsat_lowp(p_cond)
         h_c = sp.hf_t(t_c)
         rho_c = sp.rho_f_t(t_c)
@@ -336,6 +340,7 @@ class Plant:
             p_dis = (p_cond + rho_c * G * (self.z_hw + hw_abs)
                      + rho_c * G * res_c.head)
             m_spill = valve_flow(self.cv_spill, cmds.spill_x, p_dis - self.spill_back)
+        m_shell = self.condenser.m_shell_spill(yl)
         m_leak = h_leak = 0.0
         if disc.leak_design > 0.0:
             m_leak = disc.leak_design * (max(p_drum, 0.0) / self.p_design) ** 0.5
@@ -368,7 +373,7 @@ class Plant:
                                 disc.breaker_closed, p_ss)
         w_t = self.turbine.specific_work(p_drum, p_cond)
         self.turbine.deriv(yl, ydot, x_thr, p_drum, p_e, w_t)
-        self.condenser.deriv(yl, ydot, m_exh, m_cond, m_mu, m_spill, m_da_ovf)
+        self.condenser.deriv(yl, ydot, m_exh, m_cond, m_mu, m_spill, m_da_ovf, m_shell)
         da.deriv(yl, ydot, m_cond, m_peg, m_fw, m_da_ovf)
 
         for name in PUMP_NAMES:
@@ -393,6 +398,7 @@ class Plant:
             cond_flow=res_c, feed_flow=res_f,
             m_makeup=m_mu, h_makeup=self.mu_h, m_leak=m_leak, h_leak=h_leak,
             m_spill=m_spill, h_spill=h_c, m_da_overflow=m_da_ovf,
+            m_shell_spill=m_shell,
             q_eco=q_eco, h_eco=h_eco,
         )
         return np.asarray(ydot), aux

@@ -473,7 +473,7 @@ class Simulator:
         # 6. historian + audit + trajectory hash
         self._record(aux, sensed)
         self.audit_acc.accumulate(aux.m_relief, self.dt, aux.m_leak, aux.m_makeup,
-                                  aux.m_spill)
+                                  aux.m_spill, aux.m_shell_spill)
         self._hash.update(self.y.tobytes())
         self._obs_hash.update(observation_bytes(obs))
         self.last_obs = obs
@@ -752,4 +752,5 @@ class Simulator:
             self.t, self.plant.total_water_mass(self.y, aux),
             aux.q_fire, aux.p_elec, aux.q_cond_duty, aux.p_damping,
             e_in=aux.m_makeup * aux.h_makeup,
-            e_out=aux.m_leak * aux.h_leak + aux.m_spill * aux.h_spill)
+            e_out=aux.m_leak * aux.h_leak
+            + (aux.m_spill + aux.m_shell_spill) * aux.h_spill)

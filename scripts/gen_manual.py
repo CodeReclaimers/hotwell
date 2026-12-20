@@ -118,7 +118,9 @@ def block_equipment() -> str:
     rows.append(["Condenser / hotwell", f"{c['p0'] / 1e3:.1f} kPa at zero exhaust + "
                  f"{c['p_load_slope'] / 1e3:.1f} kPa at rated exhaust; hotwell area "
                  f"{c['a_hotwell']} m², nominal level {c['hw_level_nominal']} m above bottom, "
-                 f"{c['z_hw']} m above CP suction"])
+                 f"{c['z_hw']} m above CP suction; lowest tube row {c['tube_bottom']} m "
+                 f"above bottom, tube bundle {c['bundle_height']} m tall, shell top "
+                 f"{c['shell_height']} m above bottom"])
     d = cfg["deaerator"]
     rows.append(["Deaerator", f"fixed {d['p_da'] / 1e3:.0f} kPa abs; area {d['area']} m², "
                  f"nominal level {d['level_nominal']} m, {d['z_da']} m above FP suction; "
