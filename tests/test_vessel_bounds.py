@@ -179,3 +179,45 @@ def test_hotwell_drain_bounds(fidelity, leak, blind):
     assert r["hw_min"] >= -hw_leg
     assert r["da_min"] >= -da_leg
     assert r["dead"]
+
+
+# ------------------------------------------------------------- reachable alarms
+
+def test_every_protection_set_point_is_inside_its_instrument_range():
+    """An instrument clamps at its range ends, and conditions are strict
+    (< or >), so a set point at or beyond the end can never be met. DA_HI
+    was at the top of the da_level range (+0.5 m) and could not fire."""
+    from hotwell.protection.tables import load_protection_table
+    from hotwell.sensors import OBSERVATION_SPEC
+    spec = {s.name: s for s in OBSERVATION_SPEC}
+    bad, n = [], 0
+    for row in load_protection_table().conditions:
+        s = spec.get(row.signal)
+        if s is None:
+            continue
+        n += 1
+        # the reading must be able to pass the set point by at least one count
+        ok = (row.setpoint - s.resolution >= s.lo - 1e-12) if row.op == "lt" \
+            else (row.setpoint + s.resolution <= s.hi + 1e-12)
+        if not ok:
+            bad.append((row.id, row.signal, row.op, row.setpoint, (s.lo, s.hi), row.channel))
+    print(f"\n{n} protection rows read an instrument; unreachable: {bad}")
+    assert n > 10
+    assert not bad
+
+
+def test_da_hi_alarm_fires_on_an_overfilled_deaerator():
+    """DA level valve wide open in manual at 36 MW: the deaerator fills from
+    the hotwell and DA_HI (da_level > +0.5 m for 5 s) must come in."""
+    sim = _sim("two_state_1e", 36.0, [], 1200.0)
+    sim.step({"loop.da_level.mode": "manual", "da_lcv.manual_cmd": 1.0})
+    t_alarm, top = None, -9.0
+    while sim.t < 600.0 and t_alarm is None:
+        obs = sim.step()
+        top = max(top, obs.values["da_level"])
+        if any(aid == "DA_HI" for aid, _ in obs.alarms):
+            t_alarm = sim.t
+    print(f"\nDA_HI at {t_alarm} s; da_level reading reached {top:+.3f} m "
+          f"(true {sim.last_aux.da_level_rel:+.3f} m)")
+    assert t_alarm is not None
+    assert top > 0.5

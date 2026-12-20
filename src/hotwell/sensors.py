@@ -68,7 +68,7 @@ OBSERVATION_SPEC: tuple[InstrumentSpec, ...] = (
     InstrumentSpec("chest_pressure", "Pa", 0.0, 12.0e6, 1.0e4, "turbine steam chest pressure"),
     InstrumentSpec("cond_pressure", "Pa", 0.0, 20.0e3, 50.0, "condenser pressure"),
     InstrumentSpec("hotwell_level", "m", -1.0, 1.5, 1.0e-3, "hotwell level rel. nominal"),
-    InstrumentSpec("da_level", "m", -2.5, 0.5, 1.0e-3, "deaerator level rel. nominal"),
+    InstrumentSpec("da_level", "m", -2.5, 1.0, 1.0e-3, "deaerator level rel. nominal"),
     InstrumentSpec("da_pressure", "Pa", 0.0, 0.3e6, 1.0e3, "deaerator pressure"),
     InstrumentSpec("frequency", "Hz", 50.0, 70.0, 0.01, "bus/rotor frequency"),
     InstrumentSpec("mw_out", "W", 0.0, 80.0e6, 1.0e5, "generator electrical output"),

@@ -18,7 +18,7 @@ may be beyond it.
 | `chest_pressure` | turbine steam chest pressure | Pa | 0 kPa … 12 MPa | 10 kPa | -15 … 1726 psig |
 | `cond_pressure` | condenser pressure | Pa | 0 kPa … 20 kPa | 0.05 kPa | 24.0 … 29.9 inHg vac |
 | `hotwell_level` | hotwell level rel. nominal | m | -1 m … 1.5 m | 0.001 m | -39.4 … 59.1 in |
-| `da_level` | deaerator level rel. nominal | m | -2.5 m … 0.5 m | 0.001 m | -98.4 … 19.7 in |
+| `da_level` | deaerator level rel. nominal | m | -2.5 m … 1 m | 0.001 m | -98.4 … 39.4 in |
 | `da_pressure` | deaerator pressure | Pa | 0 kPa … 300 kPa | 1 kPa | -14.7 … 28.8 psig |
 | `frequency` | bus/rotor frequency | Hz | 50 Hz … 70 Hz | 0.01 Hz | 50.00 … 70.00 Hz |
 | `mw_out` | generator electrical output | W | 0 MW … 80 MW | 0.1 MW | 0.0 … 80.0 MW |
