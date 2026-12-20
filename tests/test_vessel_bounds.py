@@ -221,3 +221,73 @@ def test_da_hi_alarm_fires_on_an_overfilled_deaerator():
           f"(true {sim.last_aux.da_level_rel:+.3f} m)")
     assert t_alarm is not None
     assert top > 0.5
+
+
+# ------------------------------------------------------------- deaerator top
+
+def test_deaerator_overflow_law():
+    """Nothing below the overflow lip; the configured capacity at the tank top;
+    a weir law (head to the power 1.5) between."""
+    sim = _sim("two_state_1e", 60.0, [], 10.0)
+    da = sim.plant.deaerator
+    p = da.p
+    y = list(sim.y)
+    rows = []
+    for lvl, want in ((p.level_nominal, 0.0), (p.overflow_level, 0.0),
+                      (0.5 * (p.overflow_level + p.height), p.overflow_capacity * 0.5 ** 1.5),
+                      (p.height, p.overflow_capacity)):
+        y[da.i_m] = da.rho * p.area * lvl
+        got = da.m_overflow(da.level_abs(y))
+        rows.append((lvl, round(got, 3)))
+        assert got == pytest.approx(want, abs=1e-9)
+    print(f"\ntank height {p.height} m, lip {p.overflow_level} m, capacity "
+          f"{p.overflow_capacity} kg/s; (level m, overflow kg/s): {rows}")
+    assert p.level_nominal + 0.5 < p.overflow_level < p.height   # above DA_HI, below the top
+
+
+@pytest.mark.parametrize("fidelity", list(FIDELITIES))
+@pytest.mark.parametrize("mw", [36.0, 66.0])
+def test_deaerator_cannot_fill_past_its_top(fidelity, mw):
+    """DA level valve wide open in manual with BOTH condensate pumps running:
+    the largest fill rate the plant can produce. The level used to pass +6 m;
+    now the excess overflows to the hotwell, which no longer drains.
+
+    Energy: the overflow carries deaerator water (h_fw) to the condenser, and
+    the heat above condensate enthalpy goes to the cooling water. That term is
+    4 to 16 % of the firing rate here. The audit is a rate balance, so it is
+    read late (2100-2400 s) and judged against the size of the term: within
+    5 % of it. The two-state plant has settled by then and must also close to
+    1e-3 outright; the Astrom-Bell drum's slow mode is still decaying (300 s
+    window means in the study directory, results/vessel_bounds/overflow_energy.txt)."""
+    sim = _sim(fidelity, mw, [], 3000.0)
+    da = sim.plant.deaerator
+    sim.step({"loop.da_level.mode": "manual", "da_lcv.manual_cmd": 1.0, "cp2.start": True})
+    top_rel = da.p.height - da.p.level_nominal
+    lvl_max, ovf_max, hw_min = -9.0, 0.0, 9.0
+    resid = []
+    while sim.t < 2400.0 - 0.5 * sim.dt and not sim.disc.plant_dead:
+        sim.step()
+        a = sim.last_aux
+        lvl_max = max(lvl_max, a.da_level_rel)
+        ovf_max = max(ovf_max, a.m_da_overflow)
+        hw_min = min(hw_min, a.hw_level_rel)
+        if sim.t > 2100.0:
+            resid.append(sim.audit().energy_residual_frac)
+    rep = sim.audit()
+    mean = sum(resid) / len(resid)
+    h_c = a.h_spill   # condensate enthalpy at the condenser pressure
+    term = a.m_da_overflow * (da.h_fw - h_c) / a.q_fire
+    print(f"\n{fidelity} {mw:.0f} MW: DA level max {lvl_max:+.3f} m (top {top_rel:+.2f}); overflow "
+          f"max {ovf_max:.2f} kg/s, at end {a.m_da_overflow:.2f}; hotwell min {hw_min:+.3f} m; "
+          f"mass drift {rep.mass_drift_frac:+.2e}; energy residual mean over 2100-2400 s "
+          f"{mean:+.2e}, overflow heat / firing {term:.3f}; dead {sim.disc.plant_dead}; first_out "
+          f"{[(round(t, 1), c) for t, c in sim.engine.first_out][:3]}")
+    assert lvl_max < top_rel
+    assert ovf_max > 1.0
+    assert abs(rep.mass_drift_frac) < 1e-9
+    assert term > 0.03
+    assert abs(mean) < 0.05 * term
+    if fidelity == "two_state_1e":
+        assert abs(mean) < 1e-3
+    assert not sim.disc.plant_dead
+    assert not sim.engine.first_out

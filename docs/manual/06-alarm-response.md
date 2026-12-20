@@ -348,7 +348,11 @@ Deaerator level is low.
 **Window:** DA LEVEL / HIGH · **Condition:** `da_level` > 0.5 m (> 19.7 in) for 5 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** alarm only
 <!-- END GENERATED: arp_DA_HI -->
 
-Deaerator level is high.
+Deaerator level is high. If it keeps rising, the tank overflows to the
+condenser hotwell from +0.8 m: the level then holds below the tank top
+(+1.0 m), but the overflowing water has been heated in the deaerator and
+gives that heat to the cooling water, so firing rises for the same load.
+<!-- src: src/hotwell/components/deaerator.py::Deaerator.m_overflow -->
 
 **Probable causes**
 

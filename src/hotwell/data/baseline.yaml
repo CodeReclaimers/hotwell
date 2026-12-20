@@ -92,6 +92,12 @@ deaerator:
   a_suction: 0.07         # m2 — FP suction downcomer (300 mm bore). Below the tank bottom
                           #   the water surface is in this pipe: about 66 kg per metre of
                           #   suction head, 731 kg down to the pump inlet
+  height: 3.5             # m — tank top above tank bottom (+1.0 m on the level instrument)
+  overflow_level: 3.3     # m above tank bottom (+0.8 m): overflow lip, above DA_HI (+0.5 m).
+                          #   The line drains to the condenser hotwell.
+  overflow_capacity: 150.0  # kg/s with the level at the tank top (weir law). Both
+                          #   condensate pumps through a wide-open level valve deliver
+                          #   119 kg/s; the largest net fill measured is 86 kg/s
 
 loads:
   vital_p0: 12.0e+6       # W at rated (placeholder; init sets blocks to load_mw

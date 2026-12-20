@@ -21,6 +21,9 @@ class DeaeratorParams:
     level_nominal: float  # normal level above tank bottom [m]
     z_da: float           # tank bottom elevation above feed pump suction [m]
     a_suction: float      # flow area of the FP suction downcomer below the tank [m2]
+    height: float         # tank top above tank bottom [m]
+    overflow_level: float     # overflow lip above tank bottom [m]
+    overflow_capacity: float  # overflow flow with the level at the tank top [kg/s]
 
 
 class Deaerator:
@@ -55,6 +58,18 @@ class Deaerator:
         """Level relative to normal [m]."""
         return self.level_abs(y) - self.p.level_nominal
 
+    def m_overflow(self, level_abs: float) -> float:
+        """Overflow to the condenser hotwell [kg/s]: zero up to the lip, then a
+        weir law, (head over the lip)^1.5, scaled to pass overflow_capacity
+        with the level at the tank top. The line drains by pressure (the tank
+        is at p_da, the condenser under vacuum), so it flows with every pump
+        stopped."""
+        head = level_abs - self.p.overflow_level
+        if head <= 0.0:
+            return 0.0
+        return self.p.overflow_capacity \
+            * (head / (self.p.height - self.p.overflow_level)) ** 1.5
+
     def m_pegging(self, m_cond_in: float, h_cond_in: float, p_drum: float,
                   h_g_drum: float) -> float:
         """Pegging steam flow [kg/s] that heats incoming condensate to saturation.
@@ -71,5 +86,7 @@ class Deaerator:
         return m_cond_in * (self.h_fw - h_cond_in) / dh
 
     def deriv(self, y: list[float], ydot: list[float], m_cond_in: float,
-              m_peg: float, m_fw_out: float) -> None:
+              m_peg: float, m_fw_out: float, m_overflow: float = 0.0) -> None:
         ydot[self.i_m] = m_cond_in + m_peg - m_fw_out
+        if m_overflow != 0.0:   # skipped below the lip: bit-identical
+            ydot[self.i_m] -= m_overflow

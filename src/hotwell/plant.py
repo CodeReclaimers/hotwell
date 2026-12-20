@@ -104,6 +104,8 @@ class Aux:
     # hotwell spill: CP discharge -> CST (leaves the cycle at condensate enthalpy)
     m_spill: float = 0.0   # [kg/s]
     h_spill: float = 0.0   # [J/kg]
+    # deaerator overflow -> hotwell (inside the cycle; leaves the DA at h_fw)
+    m_da_overflow: float = 0.0   # [kg/s]
     # D2 optional economizer (0.0 when absent). q_fire above stays the TOTAL heat.
     q_eco: float = 0.0     # [W] share of q_fire absorbed by the economizer
     h_eco: float = 0.0     # [J/kg] economizer outlet = drum feed enthalpy
@@ -309,6 +311,7 @@ class Plant:
         da = self.deaerator
         da_abs = da.level_abs(yl)
         rho_da = da.rho
+        m_da_ovf = da.m_overflow(da_abs)   # tank top overflow -> hotwell
         res_f = solve_path_flow(
             (fp1, fp2), (yl[fp1.i_s], yl[fp2.i_s]),
             p_supply=da.p.p_da + rho_da * G * (self.z_da + da_abs),
@@ -365,8 +368,8 @@ class Plant:
                                 disc.breaker_closed, p_ss)
         w_t = self.turbine.specific_work(p_drum, p_cond)
         self.turbine.deriv(yl, ydot, x_thr, p_drum, p_e, w_t)
-        self.condenser.deriv(yl, ydot, m_exh, m_cond, m_mu, m_spill)
-        da.deriv(yl, ydot, m_cond, m_peg, m_fw)
+        self.condenser.deriv(yl, ydot, m_exh, m_cond, m_mu, m_spill, m_da_ovf)
+        da.deriv(yl, ydot, m_cond, m_peg, m_fw, m_da_ovf)
 
         for name in PUMP_NAMES:
             self.pumps[name].deriv(yl, ydot, disc.pump_modes[name])
@@ -382,13 +385,14 @@ class Plant:
             m_peg=m_peg, m_cond=m_cond, m_fw=m_fw, q_fire=q_fire,
             p_mech=self.turbine.p_mech(yl, w_t), p_elec=p_e,
             p_station_service=p_ss, p_cond=p_cond,
-            q_cond_duty=self.condenser.q_cond(m_exh, h_exh, p_cond, m_mu, self.mu_h),
+            q_cond_duty=self.condenser.q_cond(m_exh, h_exh, p_cond, m_mu, self.mu_h,
+                                              m_da_ovf, da.h_fw),
             p_damping=self.turbine.rp.d_m * (omega - omega0) * omega,
             hw_level_rel=hw_abs - self.condenser.p.hw_level_nominal,
             da_level_rel=da_abs - da.p.level_nominal,
             cond_flow=res_c, feed_flow=res_f,
             m_makeup=m_mu, h_makeup=self.mu_h, m_leak=m_leak, h_leak=h_leak,
-            m_spill=m_spill, h_spill=h_c,
+            m_spill=m_spill, h_spill=h_c, m_da_overflow=m_da_ovf,
             q_eco=q_eco, h_eco=h_eco,
         )
         return np.asarray(ydot), aux

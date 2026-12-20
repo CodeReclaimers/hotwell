@@ -69,14 +69,17 @@ class Condenser:
 
     def deriv(self, y: list[float], ydot: list[float],
               m_exhaust: float, m_out: float, m_makeup: float = 0.0,
-              m_spill: float = 0.0) -> None:
+              m_spill: float = 0.0, m_da_overflow: float = 0.0) -> None:
         ydot[self.i_m] = m_exhaust + m_makeup - m_out
         if m_spill != 0.0:   # hotwell spill to the CST (skipped when shut: bit-identical)
             ydot[self.i_m] -= m_spill
+        if m_da_overflow != 0.0:   # deaerator overflow returns here
+            ydot[self.i_m] += m_da_overflow
 
     @staticmethod
     def q_cond(m_exhaust: float, h_exhaust: float, p_cond: float,
-               m_makeup: float = 0.0, h_makeup: float = 0.0) -> float:
+               m_makeup: float = 0.0, h_makeup: float = 0.0,
+               m_da_overflow: float = 0.0, h_da_overflow: float = 0.0) -> float:
         """Condenser heat duty [W] for the energy audit. 0.4.0 M5b: makeup is
         sprayed into the condenser and heated to Tsat(p_cond) by condensing
         steam, so the duty to cooling water falls by m_mu (h_c - h_mu)."""
@@ -85,4 +88,8 @@ class Condenser:
         q = m_exhaust * (h_exhaust - h_c)
         if m_makeup != 0.0:
             q -= m_makeup * (h_c - h_makeup)
+        if m_da_overflow != 0.0:
+            # deaerator overflow arrives hotter than the condensate and gives
+            # the difference up to the cooling water
+            q += m_da_overflow * (h_da_overflow - h_c)
         return q

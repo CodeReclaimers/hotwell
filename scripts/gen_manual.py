@@ -121,7 +121,9 @@ def block_equipment() -> str:
                  f"{c['z_hw']} m above CP suction"])
     d = cfg["deaerator"]
     rows.append(["Deaerator", f"fixed {d['p_da'] / 1e3:.0f} kPa abs; area {d['area']} m², "
-                 f"nominal level {d['level_nominal']} m, {d['z_da']} m above FP suction"])
+                 f"nominal level {d['level_nominal']} m, {d['z_da']} m above FP suction; "
+                 f"tank {d['height']} m tall, overflow to the hotwell from "
+                 f"{d['overflow_level']} m"])
     ts = cfg["drum"]["two_state"]
     rows.append(["Drum (two-state model)", f"{ts['v_total']} m³ total, {ts['v_liq_nwl']} m³ "
                  f"liquid at NWL, waterplane {ts['a_waterplane']} m²"])

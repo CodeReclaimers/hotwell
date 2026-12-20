@@ -87,6 +87,9 @@ is empty the water surface is in the pump suction pipe, the suction margin
 collapses within a few seconds, and the pump stops delivering whether or not
 its suction trip acts.
 <!-- src: src/hotwell/components/deaerator.py::Deaerator.level_abs -->
+The deaerator tank is 3.5 m tall and cannot be overfilled either: from
+0.8 m above the normal level it overflows to the condenser hotwell.
+<!-- src: src/hotwell/components/deaerator.py::Deaerator.m_overflow -->
 <!-- src: src/hotwell/components/condenser.py::Condenser.level_abs -->
 
 **Feedwater system.** Two 100 % feed pumps in parallel; one normally runs. The
@@ -129,7 +132,7 @@ standby pump runs only when an operator starts it.
 | Turbine | throttle k_t 1.1312e-05 kg/(s·Pa), rated position 0.85, specific work 780 kJ/kg at design, steam chest lag 0.4 s |
 | Generator / rotor | 75 MVA, H = 4.0 s, 60 Hz, 2-pole (3600 rpm) |
 | Condenser / hotwell | 5.5 kPa at zero exhaust + 1.5 kPa at rated exhaust; hotwell area 16.0 m², nominal level 1.0 m above bottom, 3.0 m above CP suction |
-| Deaerator | fixed 150 kPa abs; area 3.0 m², nominal level 2.5 m, 11.0 m above FP suction |
+| Deaerator | fixed 150 kPa abs; area 3.0 m², nominal level 2.5 m, 11.0 m above FP suction; tank 3.5 m tall, overflow to the hotwell from 3.3 m |
 | Drum (two-state model) | 28.0 m³ total, 14.0 m³ liquid at NWL, waterplane 16.0 m² |
 | Firing | 280 MW fuel at 100 %, combustion efficiency 0.89 |
 | Makeup (CST → condenser) | tank at atmospheric pressure, 30 °C, 5.0 m above the condenser inlet; makeup valve passes 10 kg/s wide open at design vacuum (drawn in by the condenser vacuum) |
