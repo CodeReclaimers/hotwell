@@ -54,8 +54,11 @@ acknowledged (steady) after `alarm.ack`.
   valve), and the firing demand is held at zero while the trip is latched.
 - **Turbine trip:** the throttle slams shut (separate stop valve) and the
   generator breaker opens. The bus is dead: both load blocks and every pump
-  motor drop. With MFT also latched and every pump stopped, the plant is
-  shut down.
+  motor drop, and the furnace loses its fuel pump and fans, so a master fuel
+  trip follows at once (first-out record MFT:bus_dead). With MFT latched
+  and every pump stopped, the plant is shut down. The reverse does not
+  hold: a master fuel trip alone leaves the turbine on the bus until one of
+  its own trips acts.
 - **Pump trip:** that pump stops; there is **no automatic start of the
   standby pump**.
 - **Underfrequency load shed:** the non-vital block is disconnected.

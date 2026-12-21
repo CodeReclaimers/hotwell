@@ -315,13 +315,17 @@ class Simulator:
 
     def _do_turbine_trip(self) -> None:
         """Turbine trip: throttle slams, generator breaker opens, and the dead
-        bus drops every motor contactor (D10/D12). Shared with the manual
-        pushbutton exactly as _do_mft is."""
+        bus drops every motor contactor (D10/D12): the four pumps, and the
+        fuel pump and furnace fans, so the furnace trips too (first-out label
+        MFT:bus_dead). Shared with the manual pushbutton exactly as _do_mft is."""
         self.disc.turbine_trip = True
         self.y[self.plant.throttle.i_x] = 0.0
         self.disc.breaker_closed = False
         for p in PUMP_NAMES:
             self._trip_pump(p, "bus_dead")
+        if not self.disc.mft:
+            self.engine.record_external_trip(self.t, "MFT:bus_dead")
+            self._do_mft()
 
     def _apply_protective_actions(self, fired: list[FiredAction]) -> None:
         disc = self.disc

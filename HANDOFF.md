@@ -242,7 +242,8 @@ D1–D19 are phase 1 (0.1.0); D20 onward are 0.4.0.
   degenerate actuator rows and the dependent hotwell row.
 - **D8 — hotwell/DA are fixed-temperature saturated reservoirs** (mass-only).
 - **D9 — chest holdup counted in the mass audit.**
-- **D10 — turbine trip = breaker opens = bus dead**: pumps trip on bus_dead.
+- **D10 — turbine trip = breaker opens = bus dead**: pumps trip on bus_dead, and (since
+  2026-12-20) so does the furnace (`MFT:bus_dead`): its fuel pump and fans are on the bus.
 - **D11 — sensing runs right after RK4**, before the event layer, so protection consumes
   sensed values.
 - **D12 — trip slams are instantaneous position jumps** (separate trip valves).

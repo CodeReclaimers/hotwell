@@ -21,7 +21,9 @@ The generator is the only source on its bus. The bus carries a **vital** load
 block, a **non-vital** load block (which can be shed), and the plant's own
 pump motors (station service). There is no outside grid and no other
 station-service supply. A turbine trip opens the generator breaker, the bus
-goes dead, and every pump motor stops.
+goes dead, and every pump motor stops. The fuel pump and the furnace fans are
+on the same bus, so the furnace trips with them: a turbine trip is always
+also a master fuel trip, and the plant is shut down.
 <!-- src: src/hotwell/simulator.py::Simulator._do_turbine_trip -->
 <!-- src: src/hotwell/components/loads.py::Loads.p_elec -->
 

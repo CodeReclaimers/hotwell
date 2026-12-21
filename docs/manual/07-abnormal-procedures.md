@@ -143,7 +143,8 @@ for the load.
 ## AOP-08 After a trip
 
 **Symptoms:** `mft` and/or `turbine_trip` lamps; after a turbine trip,
-`breaker_closed` off and every pump stopped.
+`breaker_closed` off, every pump stopped and `mft` on (the furnace trips
+on the dead bus).
 
 1. Read the first-out record (chapter 04) to find the initiator.
 2. Acknowledge the alarms (NOP-04).

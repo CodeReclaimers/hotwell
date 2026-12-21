@@ -250,13 +250,14 @@ def test_surface_flow_closed_form(steady_3e, ratio):
 
 
 @pytest.mark.parametrize("mw", [36.0, 60.0, 66.0])
-def test_bubbles_survive_a_turbine_trip(mw, tmp_path):
-    """After a turbine trip no steam leaves the drum but the boiler is still
-    firing and the risers still deliver steam: the steam volume under the
-    surface must not collapse. Low-low drum level trip moved out of the way
+def test_bubbles_survive_a_load_rejection(mw, tmp_path):
+    """The non-vital load block is shed: steam demand collapses but the bus is
+    alive and the boiler is still firing, so the risers still deliver steam and
+    the steam volume under the surface must not collapse. (A turbine trip was
+    the first case used here; since the furnace trips on a dead bus it no longer
+    has fire after the trip.) Low-low drum level trip moved out of the way
     (-9 m) to see 30 s of it. Required: V_sd keeps at least a tenth of its
-    steady value (it fell to 1e-7 m3 or less with the outlet-flow form; measured
-    now 1.623 / 0.740 / 0.552 m3, the last 0.1 s inside the positivity band)."""
+    steady value and spends at most 5 steps inside the positivity band."""
     from hotwell import data
     src = data.read_text(data.protection_table_path())
     nolo = src.replace("id: DRUM_LVL_LOLO, signal: drum_level, op: lt, setpoint: -0.300",
@@ -267,7 +268,7 @@ def test_bubbles_survive_a_turbine_trip(mw, tmp_path):
     sim = Simulator(_cfg(True), seed=0, protection_path=path)
     sim.initialize_steady_state(mw)
     d = sim.plant.drum
-    sim.step({"trips.manual_turbine": True})
+    sim.step({"loads.nonvital.connect": False})
     vmin, lmin, band_steps = (9e9, 0.0), (9e9, 0.0), 0
     while sim.t < 30.0 - 0.5 * sim.dt:
         sim.step()
@@ -277,9 +278,9 @@ def test_bubbles_survive_a_turbine_trip(mw, tmp_path):
         if sim.last_aux.drum_level < lmin[0]:
             lmin = (sim.last_aux.drum_level, sim.t)
         band_steps += v < d.vsd_band
-    print(f"AB 3E {mw:.0f} MW turbine trip: min V_sd {vmin[0]:.3f} m3 at {vmin[1]:.2f} s "
+    print(f"AB 3E {mw:.0f} MW non-vital load shed: min V_sd {vmin[0]:.3f} m3 at {vmin[1]:.2f} s "
           f"(band {d.vsd_band:.3f} m3, steps inside it {band_steps}); lowest level "
-          f"{lmin[0]:+.3f} m at {lmin[1]:.2f} s; envelope {sim.envelope_exit!r}")
+          f"{lmin[0]:+.3f} m at {lmin[1]:.2f} s; firing at end {sim.last_aux.q_fire / 1e6:.1f} MW; envelope {sim.envelope_exit!r}")
     assert sim.envelope_exit is None
     assert vmin[0] > 0.1 * d.vsd_nom
     assert band_steps <= 5
@@ -315,10 +316,11 @@ def test_envelope_reasons_for_vsd_and_vwd(steady_3e):
 # exact timekeeping: the low-low level trip delay took one step too many, so
 # the run is 742 steps where it was 743. Re-pinned again for the mid-band
 # hotwell start (+0.14 m), and for the 16 m2 hotwell (start +0.07 m), step
-# counts unchanged both times.
+# counts unchanged both times. turbine_trip re-pinned 2026-12-20: the furnace
+# trips on the dead bus, so the plant is dead at the trip step (1 step, was 742).
 TWO_STATE_PINS = {
-    "turbine_trip": ({"trips.manual_turbine": True}, 742,
-                     "4b749e53514a9aeb7b5a06f4455dd02ba4b92712169f848cc7d0c48ed6375359"),
+    "turbine_trip": ({"trips.manual_turbine": True}, 1,
+                     "274cc30a439c6536adf29f19397781b2a0d8bafa7c598726aec25aff40b92a66"),
     "nonvital_shed": ({"loads.nonvital.connect": False}, 2400,
                       "9342b1cbb469f79d3e0919897e06a4db7ba988fa907861e77bca6195d7ade229"),
 }
