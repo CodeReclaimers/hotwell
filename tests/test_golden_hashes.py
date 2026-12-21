@@ -67,6 +67,12 @@ RE-PINNED, deliberately (8555 -> 8543 steps): it is the one canonical run that
 empties the deaerator (da.M reached -141.8 kg), and below the tank bottom the
 water surface is now in the feed pump suction pipe, so the pump loses suction
 sooner. The other five entries never reach an empty vessel and are unchanged.
+
+Surface-flow residence time (2026-12-20): the three astrom_bell_3e entries
+RE-PINNED, deliberately (cp1_trip_unrecovered 8901 -> 8923 steps): row 4 of the
+AB drum now uses T_d = rho_s*V_sd0/q_sd with q_sd the steam flow through the
+water surface instead of the steam drawn from the drum. Steady states are
+unchanged; transients are. The three two_state_1e entries are unchanged.
 """
 import pytest
 
@@ -95,17 +101,17 @@ GOLDEN = {
         "857328c0b6a16fc1416903ebb0cf17b11077c51ba1e619c137e8e10cb7fb04b1",
         "4ddcb25030bb51d2ded5b0367279acb90c491a4ba7c01a87bd99f2bd724f4bc6"),
     ("astrom_bell_3e", "cp1_trip_unrecovered"): (
-        8901,
-        "793fab94e6b9eabe9b8a07f2bb30408c5a708309ca22a177aa45efcf73f272db",
-        "36696337c9144e7d26abd12aedbcd70404cb5c927ff91f44adc27de273089235"),
+        8923,
+        "a3c0dc74bc8cc626ac48c905ac422a5f572fc66c7bc98fd15510c971cc0184ed",
+        "673aad75019acd9461f4ea47c75fe5e1658fcaf04950ec0c9a536b76dd1317cb"),
     ("astrom_bell_3e", "cp1_trip_recovered"): (
         18000,
-        "979c7e2f081dfd028d9112319c35568992f17808c7ba3dee199daba16a43e6af",
-        "e7980891017f4134208ecd363ad7240c3603937aa4c8929061b9d76a6ea3f61b"),
+        "66b2c7cca208ffce9ec5cd23b0e601214e9ab564edb45e335bcaa954e6193c6b",
+        "91d6b84809b160ad9c5cf5d8daf63b27f5aee604d2f7cef96da5284ec0e6faad"),
     ("astrom_bell_3e", "load_step"): (
         18000,
-        "55f3177021bad2b1298f27db76d7299c4ddba45df87bf43523dc733a6c1aeb24",
-        "7997892b8b27dc20cf8217f4bd155431236d27ec306adf42732ba4e2a5ab40ea"),
+        "bda2433dbfee88722040ee4a2fdf78e6b7c0a87c2a830c457b7b875213cefb2d",
+        "f3d5f741179444e3a31bfaa1a1ce5b266986861e98bbc5499736952f06ee513c"),
 }
 
 

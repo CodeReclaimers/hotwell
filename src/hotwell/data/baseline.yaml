@@ -32,12 +32,13 @@ drum:
     a_dc: 0.2774          # m2 — calibrated so q_dc ~ 1300 kg/s at our design
                           #      point (alpha_r ~ 0.106, paper high-load range)
     beta: 0.3             # [-] (paper value)
-    # 0.5 (D1): T_d = rho_s*V_sd0/q_s, q_s = total steam drawn from the drum
-    # (turbine + pegging + relief). t_d and vsd_nom are removed.
+    # 0.5 (D1): T_d = rho_s*V_sd0/q_sd, q_sd = steam flow through the water surface
+    # (equal at steady state to the steam drawn from the drum: turbine + pegging +
+    # relief). t_d and vsd_nom are removed.
     vsd0: 11.687949       # m3, pre-scale — V_sd^0 of AB eq. (18), steam volume below the
                           #      surface with no condensation. Gives V_sd 4.6464 m3 (post-scale)
                           #      at design with deaerator feed: 4.6464/(1 - 0.589321)/0.968
-    td_max: null          # s or null — optional upper bound on T_d (q >= rho_s*V_sd0/td_max)
+    td_max: null          # s or null — optional upper bound on T_d (q_sd >= rho_s*V_sd0/td_max)
     vsd_band_frac: 0.05   # - below vsd_band_frac*V_sd0 a falling V_sd is slowed in proportion
 
 economizer:               # D2, optional; feed pumps -> economizer -> drum.

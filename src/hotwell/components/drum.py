@@ -225,10 +225,12 @@ class AstromBellDrumParams:
     `scale` (the steam-flow ratio between our design point and the paper
     plant's estimated full-load steam flow) at construction — see HANDOFF.
 
-    0.5 (D1): the sub-surface steam residence time is T_d = rho_s*V_sd0/q_s
-    with q_s the steam drawn from the drum (1998 report eq. 20), so the
-    constant `t_d` is gone; `vsd0` (V_sd^0 of eq. 18, the steam volume under
-    the surface with no condensation) is typed and the design V_sd derived.
+    0.5 (D1): the sub-surface steam residence time is T_d = rho_s*V_sd0/q_sd
+    with q_sd the steam flow through the water surface (eq. 17; see
+    AstromBellDrum.derivatives), so the constant `t_d` is gone; `vsd0` (V_sd^0
+    of eq. 18, the steam volume under the surface with no condensation) is
+    typed and the design V_sd derived. At every steady state q_sd equals the
+    steam drawn from the drum.
     """
 
     scale: float       # steam-flow ratio [-]
@@ -246,7 +248,7 @@ class AstromBellDrumParams:
     vsd0: float        # V_sd^0 [m3], pre-scale: sub-surface steam volume with no condensation
     p_min: float = 3.2e6   # property-fit range guard [Pa]
     p_max: float = 11.8e6
-    td_max: float | None = None  # optional upper bound on T_d [s]: q >= rho_s*V_sd0/td_max
+    td_max: float | None = None  # optional upper bound on T_d [s]: q_sd >= rho_s*V_sd0/td_max
     vsd_band_frac: float = 0.05  # below vsd_band_frac*V_sd0 a falling V_sd is slowed in proportion
 
     def __post_init__(self) -> None:
@@ -266,8 +268,8 @@ class AstromBellDrumParams:
         old = [k for k in cls.REMOVED_KEYS if k in d]
         if old:
             raise ValueError(
-                f"drum.astrom_bell: {', '.join(old)} removed in 0.5 (D1: T_d = rho_s*V_sd0/q_s "
-                "with q_s the steam drawn from the drum); configure vsd0 [m3, pre-scale] "
+                f"drum.astrom_bell: {', '.join(old)} removed in 0.5 (D1: T_d = rho_s*V_sd0/q_sd "
+                "with q_sd the steam flow through the water surface); configure vsd0 [m3, pre-scale] "
                 "instead (11.687949 reproduces the 0.4.1 design V_sd 4.6464 m3)")
         return cls(**d)
 
@@ -281,6 +283,11 @@ class AstromBellDrum(DrumBoiler):
     construction to fix the design V_sd (vsd_nom, derived from the typed
     V_sd0) and the level reference at the design point.
     """
+
+    #: floor on 2 - V_sd/V_sd0 in the surface steam flow (see derivatives)
+    SURFACE_DEN_MIN = 0.25
+    #: surface steam flow q_sd of the last derivative evaluation [kg/s]
+    q_surface = 0.0
 
     def __init__(self, params: AstromBellDrumParams) -> None:
         s = params.scale
@@ -359,7 +366,7 @@ class AstromBellDrum(DrumBoiler):
         """Fix the design V_sd and the level reference from the design-point
         equilibrium (paper section 4.8): Q = alpha_r*h_c*q_dc solved for
         alpha_r by bisection; the design V_sd from the row-4 equilibrium
-        q_s*(1 - V_sd/V_sd0) = (h_w - h_fw)/h_c*m_fw with q_s = m_fw at design
+        q_sd*(1 - V_sd/V_sd0) = (h_w - h_fw)/h_c*m_fw with q_sd = m_fw at design
         (rule B: V_sd0 typed, V_sd derived); level reference = half-full drum
         below the surface."""
         _, rw, rs, hw, hs, drw, drs, _, _, _ = self._props(p0)
@@ -408,9 +415,17 @@ class AstromBellDrum(DrumBoiler):
         0.4.0 M5b: a water-space liquid leak enters only the GLOBAL mass (r1) and
         energy (r2) balances; the riser (r3) and sub-surface steam (r4) rows are
         unchanged (valid for a drum/downcomer water-space leak, not a riser leak).
-        0.5 (D1): row 4 uses T_d = rho_s*V_sd0/q with q = m_s (or, if td_max is
-        set, max(m_s, rho_s*V_sd0/td_max)), so rho_s/T_d*(V_sd0 - V_sd) =
-        q*(1 - V_sd/V_sd0). Positivity band: a falling V_sd is scaled by
+        0.5 (D1): row 4 uses T_d = rho_s*V_sd0/q_sd, q_sd the steam flow through
+        the water surface, so rho_s/T_d*(V_sd0 - V_sd) = q_sd*(1 - V_sd/V_sd0).
+        Eq. (17) with that T_d reads q_sd = q_sd*(V_sd/V_sd0 - 1) + x,
+        x = alpha_r*(q_dc + beta*(q_dc - q_r)), hence
+        q_sd = x / (2 - V_sd/V_sd0), with the riser outflow q_r from the riser
+        mass balance (eq. 14) and the dp/dt, d(alpha_r)/dt of this evaluation.
+        x is floored at 0 and the denominator at SURFACE_DEN_MIN (singular at
+        V_sd = 2 V_sd0); td_max, if set, floors q_sd at rho_s*V_sd0/td_max. At
+        equilibrium q_sd = m_s. (Until 2026-12-20 q was m_s itself: zero after
+        a turbine trip, which let V_sd collapse while the risers still steamed.)
+        The value used is kept in `q_surface` [kg/s] (diagnostic). Positivity band: a falling V_sd is scaled by
         clip(V_sd/(vsd_band_frac*V_sd0), 0, 1), continuous in V_sd and in the
         rate, and inactive at every equilibrium (V_sd >= 4.6 m3 >> band)."""
         p = y[self.i_p]
@@ -446,13 +461,24 @@ class AstromBellDrum(DrumBoiler):
         r1 = m_fw - m_s - m_leak
         r2 = q_fire + m_fw * h_fw - m_s * hs - m_leak * h_leak
         r3 = q_fire - ar * hc * qdc
-        q = m_s if self.td_max is None else max(m_s, rs * self.vsd0 / self.td_max)
-        r4 = q * (1.0 - vsd / self.vsd0) + (h_fw - hw) / hc * m_fw
-
         det = e11 * e22 - e12 * e21
         dvwt = (e22 * r1 - e12 * r2) / det
         dp = (e11 * r2 - e21 * r1) / det
         dar = (r3 - e32 * dp) / e33
+        q_r = qdc - self.vr * ((av * drs + (1.0 - av) * drw + (rs - rw) * dav_dp) * dp
+                               + (rs - rw) * dav_dar * dar)
+        x = ar * (qdc + self.p.beta * (qdc - q_r))
+        if x < 0.0:
+            x = 0.0
+        s_ratio = vsd / self.vsd0
+        den = 2.0 - s_ratio
+        if den < self.SURFACE_DEN_MIN:
+            den = self.SURFACE_DEN_MIN
+        q = x / den
+        if self.td_max is not None:
+            q = max(q, rs * self.vsd0 / self.td_max)
+        self.q_surface = q
+        r4 = q * (1.0 - s_ratio) + (h_fw - hw) / hc * m_fw
         dvsd = (r4 - e42 * dp - e43 * dar) / e44
         if dvsd < 0.0:
             dvsd *= min(1.0, max(0.0, vsd / self.vsd_band))

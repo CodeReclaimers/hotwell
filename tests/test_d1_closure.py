@@ -1,10 +1,15 @@
-"""D1 — Astrom-Bell sub-surface steam closure with T_d = rho_s * V_sd0 / q_s.
+"""D1 — Astrom-Bell sub-surface steam closure with T_d = rho_s * V_sd0 / q_sd.
 
 Row 4 of the AB model, rho_s/T_d * (V_sd0 - V_sd), becomes
-q_s * (1 - V_sd/V_sd0) with q_s = steam leaving the drum (throttle + pegging
-+ relief). V_sd0 is the typed drum parameter (rule B); the design V_sd is
-derived. A falling V_sd is slowed in a band below vsd_band_frac * V_sd0 so it
-never goes negative when q_s collapses (turbine trip, load shed).
+q_sd * (1 - V_sd/V_sd0) with q_sd = steam flow through the water surface
+(paper eq. 17), which in closed form is x / (2 - V_sd/V_sd0),
+x = alpha_r * (q_dc + beta * (q_dc - q_r)). At every steady state q_sd equals
+the steam leaving the drum (throttle + pegging + relief), which was the flow
+used until 2026-12-20; after a turbine trip that outlet flow is zero while the
+risers still deliver steam, and the old form let V_sd collapse to zero.
+V_sd0 is the typed drum parameter (rule B); the design V_sd is derived. A
+falling V_sd is slowed in a band below vsd_band_frac * V_sd0 so it never goes
+negative.
 
 Every test prints its measured values next to the expectation.
 """
@@ -177,21 +182,107 @@ def test_band_scaling_drum_alone(steady_3e):
 
 
 def test_td_max_cap_mechanism(steady_3e):
+    """td_max bounds T_d from above: q = max(q_sd, rho_s*V_sd0/td_max). (Until
+    2026-12-20 the uncapped flow was the outlet flow m_s, zero here; it is now
+    the surface flow q_sd, so the cap adds only the excess of the floor over it.)"""
     sim = steady_3e[60.0]
     d = sim.plant.drum
     p = float(sim.y[d.i_p])
     _, _, rs, _, _, _, _, _, _, _ = d._props(p)
     vsd = 4.0
     base = _drum_rate(sim, vsd, 0.0, td_max=None)
+    q_sd = d.q_surface
     huge = _drum_rate(sim, vsd, 0.0, td_max=1e300)
-    capped = _drum_rate(sim, vsd, 0.0, td_max=7.0)
-    q_floor = rs * d.vsd0 / 7.0
-    expect = q_floor * (1.0 - vsd / d.vsd0) / rs
-    print(f"default td_max {d.td_max!r}; m_s = 0: rate(None) {base:+.9e}, rate(1e300) {huge:+.9e}, "
-          f"rate(7 s) - rate(None) {capped - base:+.9e} (expect q_floor(1-s)/rho_s {expect:+.9e})")
+    td = 2.0
+    capped = _drum_rate(sim, vsd, 0.0, td_max=td)
+    q_floor = rs * d.vsd0 / td
+    expect = (q_floor - q_sd) * (1.0 - vsd / d.vsd0) / rs
+    print(f"default td_max {d.td_max!r}; m_s = 0: q_sd {q_sd:.3f} kg/s, floor at {td} s {q_floor:.3f} kg/s; "
+          f"rate(None) {base:+.9e}, rate(1e300) {huge:+.9e}, "
+          f"rate({td} s) - rate(None) {capped - base:+.9e} (expect (q_floor-q_sd)(1-s)/rho_s {expect:+.9e})")
     assert d.td_max is None
     assert huge == base
+    assert q_floor > q_sd > 0.0
     assert capped - base == pytest.approx(expect, rel=1e-9)
+
+
+# ------------------------------------------------- surface-flow residence time
+
+def test_surface_flow_equals_outlet_flow_at_steady_state(steady_3e):
+    """At equilibrium the steam through the water surface is the steam leaving
+    the drum, so the change of flow leaves every steady state where it was."""
+    for mw, sim in steady_3e.items():
+        d = sim.plant.drum
+        aux = sim.last_aux
+        m_s = aux.m_throttle + aux.m_peg + aux.m_relief
+        _drum_rate(sim, float(sim.y[d.i_vsd]), m_s)
+        print(f"{mw:.0f} MW: steam leaving the drum {m_s:.6f} kg/s, surface flow {d.q_surface:.6f} kg/s "
+              f"(ratio - 1 = {d.q_surface / m_s - 1.0:+.2e}); V_sd/V_sd0 {sim.y[d.i_vsd] / d.vsd0:.6f}")
+        assert d.q_surface == pytest.approx(m_s, rel=1e-6)
+
+
+@pytest.mark.parametrize("ratio", [0.05, 0.411, 1.0, 1.6, 1.9])
+def test_surface_flow_closed_form(steady_3e, ratio):
+    """q_sd = x / (2 - V_sd/V_sd0), x = alpha_r*(q_dc + beta*(q_dc - q_r)), with
+    q_r from the riser mass balance and the pressure and quality rates of the
+    same evaluation; the denominator is floored at SURFACE_DEN_MIN (the form is
+    singular at V_sd = 2 V_sd0)."""
+    sim = steady_3e[60.0]
+    d = sim.plant.drum
+    y = sim.y.copy()
+    y[d.i_vsd] = ratio * d.vsd0
+    ydot = np.zeros_like(y)
+    aux = sim.last_aux
+    d.derivatives(y, ydot, d.outputs(y), aux.q_fire, aux.m_fw, sim.plant.deaerator.h_fw, 0.0)
+    p, ar = float(y[d.i_p]), float(y[d.i_ar])
+    _, rw, rs, _, _, drw, drs, _, _, _ = d._props(p)
+    _, av, dav_dp, dav_dar = d._void(ar, rw, rs, drw, drs)
+    qdc = d._qdc(av, rw, rs)
+    q_r = qdc - d.vr * ((av * drs + (1.0 - av) * drw + (rs - rw) * dav_dp) * ydot[d.i_p]
+                        + (rs - rw) * dav_dar * ydot[d.i_ar])
+    x = ar * (qdc + d.p.beta * (qdc - q_r))
+    den = max(2.0 - ratio, d.SURFACE_DEN_MIN)
+    print(f"V_sd/V_sd0 {ratio}: q_dc {qdc:.2f}, q_r {q_r:.2f}, x {x:.3f} kg/s, denominator {den:.3f}, "
+          f"q_sd {d.q_surface:.4f} kg/s (expect {x / den:.4f})")
+    assert x > 0.0
+    assert d.q_surface == pytest.approx(x / den, rel=1e-12)
+    assert (den == d.SURFACE_DEN_MIN) == (ratio == 1.9)
+
+
+@pytest.mark.parametrize("mw", [36.0, 60.0, 66.0])
+def test_bubbles_survive_a_turbine_trip(mw, tmp_path):
+    """After a turbine trip no steam leaves the drum but the boiler is still
+    firing and the risers still deliver steam: the steam volume under the
+    surface must not collapse. Low-low drum level trip moved out of the way
+    (-9 m) to see 30 s of it. Required: V_sd keeps at least a tenth of its
+    steady value (it fell to 1e-7 m3 or less with the outlet-flow form; measured
+    now 1.623 / 0.740 / 0.552 m3, the last 0.1 s inside the positivity band)."""
+    from hotwell import data
+    src = data.read_text(data.protection_table_path())
+    nolo = src.replace("id: DRUM_LVL_LOLO, signal: drum_level, op: lt, setpoint: -0.300",
+                       "id: DRUM_LVL_LOLO, signal: drum_level, op: lt, setpoint: -9.000")
+    assert nolo != src
+    path = tmp_path / "protection_no_lolo.yaml"
+    path.write_text(nolo)
+    sim = Simulator(_cfg(True), seed=0, protection_path=path)
+    sim.initialize_steady_state(mw)
+    d = sim.plant.drum
+    sim.step({"trips.manual_turbine": True})
+    vmin, lmin, band_steps = (9e9, 0.0), (9e9, 0.0), 0
+    while sim.t < 30.0 - 0.5 * sim.dt:
+        sim.step()
+        v = float(sim.y[d.i_vsd])
+        if v < vmin[0]:
+            vmin = (v, sim.t)
+        if sim.last_aux.drum_level < lmin[0]:
+            lmin = (sim.last_aux.drum_level, sim.t)
+        band_steps += v < d.vsd_band
+    print(f"AB 3E {mw:.0f} MW turbine trip: min V_sd {vmin[0]:.3f} m3 at {vmin[1]:.2f} s "
+          f"(band {d.vsd_band:.3f} m3, steps inside it {band_steps}); lowest level "
+          f"{lmin[0]:+.3f} m at {lmin[1]:.2f} s; envelope {sim.envelope_exit!r}")
+    assert sim.envelope_exit is None
+    assert vmin[0] > 0.1 * d.vsd_nom
+    assert band_steps <= 5
 
 
 def test_envelope_reasons_for_vsd_and_vwd(steady_3e):
