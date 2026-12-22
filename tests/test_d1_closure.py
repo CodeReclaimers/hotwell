@@ -318,11 +318,13 @@ def test_envelope_reasons_for_vsd_and_vwd(steady_3e):
 # hotwell start (+0.14 m), and for the 16 m2 hotwell (start +0.07 m), step
 # counts unchanged both times. turbine_trip re-pinned 2026-12-20: the furnace
 # trips on the dead bus, so the plant is dead at the trip step (1 step, was 742).
+# Both re-pinned 2026-12-22 for the pump path solver's convergence test (round-off
+# level, see tests/test_golden_hashes.py), step counts unchanged.
 TWO_STATE_PINS = {
     "turbine_trip": ({"trips.manual_turbine": True}, 1,
-                     "274cc30a439c6536adf29f19397781b2a0d8bafa7c598726aec25aff40b92a66"),
+                     "1029c52cd56b5d8ec80cf842baf259668710792ebca5263b41d51bcdcaa23d9a"),
     "nonvital_shed": ({"loads.nonvital.connect": False}, 2400,
-                      "9342b1cbb469f79d3e0919897e06a4db7ba988fa907861e77bca6195d7ade229"),
+                      "8bae8a00168bbb2417781ac6c66886236cc313fcea55738a2420a1fa7ba6859a"),
 }
 
 

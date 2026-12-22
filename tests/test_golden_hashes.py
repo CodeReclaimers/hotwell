@@ -73,6 +73,12 @@ RE-PINNED, deliberately (cp1_trip_unrecovered 8901 -> 8923 steps): row 4 of the
 AB drum now uses T_d = rho_s*V_sd0/q_sd with q_sd the steam flow through the
 water surface instead of the steam drawn from the drum. Steady states are
 unchanged; transients are. The three two_state_1e entries are unchanged.
+
+Pump path solver (2026-12-22): all six STATE goldens RE-PINNED, deliberately.
+solve_path_flow now stops when the Newton correction is below its tolerance
+instead of bisecting to the same root again, which moves the flow by less than
+that tolerance (1e-13 of full scale). Step counts and all six OBSERVATION
+goldens are unchanged.
 """
 import pytest
 
@@ -90,27 +96,27 @@ FIDELITIES = {
 GOLDEN = {
     ("two_state_1e", "cp1_trip_unrecovered"): (
         8543,
-        "cc3d3661be3449814907428fff0b0bd6aefd253d2e6853142c17fba5ba577432",
+        "75f5dfdce9f9b50bb830f5806f3a6d337aadd5ca4e9f2d0598dcea8b2d560a10",
         "ccf9d80f38c1d5bd5ebe0a9f5de4851d08aa1d7c4f24edfb2210a4ef31f69dcd"),
     ("two_state_1e", "cp1_trip_recovered"): (
         18000,
-        "6aa37010cfb2638fefa8281f3ce8f7ea5525790810bff286721a177546d8142f",
+        "55cb8e7d9b77ebae74ed04e201b910a87b9d1be0048f29c21534e8ac806a7008",
         "45a8fb955da1896b0e4f3116cf0cf4ebf231449456aacc4d03f09995f762d048"),
     ("two_state_1e", "load_step"): (
         18000,
-        "857328c0b6a16fc1416903ebb0cf17b11077c51ba1e619c137e8e10cb7fb04b1",
+        "4e89282eb6fbc3f9da804a7061932bc9f655601b210c36fe91e3f122880cedb1",
         "4ddcb25030bb51d2ded5b0367279acb90c491a4ba7c01a87bd99f2bd724f4bc6"),
     ("astrom_bell_3e", "cp1_trip_unrecovered"): (
         8923,
-        "a3c0dc74bc8cc626ac48c905ac422a5f572fc66c7bc98fd15510c971cc0184ed",
+        "e25112e8cf9b9d5ef607acf8c9ea7f7c90dde32c55bd8a9618e5ba75f91a37d8",
         "673aad75019acd9461f4ea47c75fe5e1658fcaf04950ec0c9a536b76dd1317cb"),
     ("astrom_bell_3e", "cp1_trip_recovered"): (
         18000,
-        "66b2c7cca208ffce9ec5cd23b0e601214e9ab564edb45e335bcaa954e6193c6b",
+        "1e7e06e3f8d59b0c813f00dbb1b52423f04810f3d157e7b52c0ec90a96885f3f",
         "91d6b84809b160ad9c5cf5d8daf63b27f5aee604d2f7cef96da5284ec0e6faad"),
     ("astrom_bell_3e", "load_step"): (
         18000,
-        "bda2433dbfee88722040ee4a2fdf78e6b7c0a87c2a830c457b7b875213cefb2d",
+        "a065dab706f76b579d19f53d9010d24a1b3c4abf24637cb7347796dcc7af9ba9",
         "f3d5f741179444e3a31bfaa1a1ce5b266986861e98bbc5499736952f06ee513c"),
 }
 

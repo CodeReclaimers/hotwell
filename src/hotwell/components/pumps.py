@@ -198,7 +198,17 @@ def solve_path_flow(
         qp = q + dq
         drdq = ((p_supply + pg * detail(qp)[0] - k_line * qp * qp - rv2 * qp * qp - p_demand)
                 - rq) / dq
-        q_new = q - rq / drdq if drdq < 0.0 else 0.5 * (lo + hi)
+        if drdq < 0.0:
+            q_new = q - rq / drdq
+            # Converged. This must come before the bracket test: q was just made
+            # a bracket end, so a correction too small to move it off that end
+            # would fail the test and restart a bisection of the whole bracket.
+            if abs(q_new - q) < tol:
+                q = q_new
+                d = detail(q)
+                break
+        else:
+            q_new = 0.5 * (lo + hi)
         if not (lo < q_new < hi):
             q_new = 0.5 * (lo + hi)
         step = abs(q_new - q)
