@@ -188,6 +188,15 @@ sensors:
   # surface, so both settings give the same reading. Manual chapter 02.
   drum_level_reads: collapsed
 
+local_indicators:
+  # 2026-12-22 (Alan): gauge glasses read on rounds (hotwell.local,
+  # Simulator.read_local). True value + N(0, sigma) reading error, rounded to
+  # resolution [m]. Logged to the nearest 1/2 inch; sigma 1/4 inch, so about 95 %
+  # of readings are within +-0.57 in of the truth after rounding.
+  drum_glass:    {resolution: 0.0127, sigma: 0.00635}
+  hotwell_glass: {resolution: 0.0127, sigma: 0.00635}
+  da_glass:      {resolution: 0.0127, sigma: 0.00635}
+
 makeup:
   # 0.4.0 M5b: condensate storage tank (CST) -> makeup valve -> condenser.
   # Vacuum drag-in: dp = p_atm + rho*g*z_cst - p_cond. Cv is DERIVED so the

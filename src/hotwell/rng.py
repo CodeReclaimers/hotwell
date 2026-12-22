@@ -65,6 +65,10 @@ _IDS: dict[str, int] = {
     "load.nonvital": 2001,
     # 3000-series: background-operator timing (plan M6).
     "operator": 3000,
+    # 4000-series: reading errors of local indicators (hotwell.local, 2026-12-22).
+    "local.drum_glass": 4000,
+    "local.hotwell_glass": 4001,
+    "local.da_glass": 4002,
 }
 
 #: Read-only view of the stream-name -> ID table. Append-only (see module doc).

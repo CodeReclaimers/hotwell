@@ -35,6 +35,7 @@ from hotwell.control.loops import Commands, ControlSystem, GovernorParams
 from hotwell.control.pid import PIParams
 from hotwell.faults import PLANT_FAULT_TYPES, FaultDriver
 from hotwell.historian import Historian
+from hotwell.local import LocalIndicators, LocalReading
 from hotwell.plant import PUMP_NAMES, Aux, Discrete, Plant, load_config
 from hotwell.protection.interlocks import FiredAction, ProtectionEngine
 from hotwell.protection.tables import load_protection_table
@@ -93,6 +94,7 @@ class Simulator:
         self.load_driver = LoadDriver(self.plant.loads,
                                       cfg["loads"].get("noise"), self.streams, DT)
         self.fault_driver = FaultDriver(self.disc, DT)
+        self.local = LocalIndicators(cfg.get("local_indicators"), self.streams)
         self.audit_acc = AuditAccumulator()
         self.engine = ProtectionEngine(table)
         #: 0.4.1: reason the run ended at a model-envelope exit, else None
@@ -745,6 +747,14 @@ class Simulator:
         self.historian = Historian(self._historian_signals(), self.dt)
         self._record(aux, sensed)
         return obs
+
+    def read_local(self, name: str) -> LocalReading:
+        """Read a local indicator (`hotwell.local`, e.g. "drum_glass") now: the true
+        value at the last step, with reading error and resolution. Changes nothing
+        but the indicator's own random stream."""
+        if self.last_aux is None:
+            raise RuntimeError("read_local before initialisation")
+        return self.local.read(name, self.last_aux, self.t)
 
     def steady_state_residual_norm(self) -> float:
         """Max |scaled derivative| at the current state (T2 check)."""

@@ -25,6 +25,7 @@ PINNED_IDS = {
     "sensor.cp1_npsh_margin": 1024, "sensor.cp2_npsh_margin": 1025,
     "load.vital": 2000, "load.nonvital": 2001,
     "operator": 3000,
+    "local.drum_glass": 4000, "local.hotwell_glass": 4001, "local.da_glass": 4002,
 }
 
 

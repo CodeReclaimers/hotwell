@@ -13,6 +13,7 @@ from pathlib import Path
 
 from hotwell.actions import ACTION_SCHEMA
 from hotwell.faults import PLANT_FAULT_TYPES
+from hotwell.local import LOCAL_SPEC
 from hotwell.plant import load_config
 from hotwell.procedures import load_procedures
 from hotwell.protection.tables import load_protection_table
@@ -41,6 +42,8 @@ def _known_names() -> set[str]:
     sim.initialize_steady_state(60.0)
     names = {s.name for s in OBSERVATION_SPEC} | {a.key for a in ACTION_SCHEMA}
     names |= {c.id for c in load_protection_table().conditions}
+    names |= {s.name for s in LOCAL_SPEC} | {s.truth for s in LOCAL_SPEC}
+    names |= {"Simulator.read_local", "Aux"}
     names |= set(sim._indications())
     names |= set(load_procedures())
     names |= {"cp1", "cp2", "fp1", "fp2", "<from>", "<to>"}            # pump names, params

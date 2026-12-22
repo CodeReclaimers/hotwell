@@ -23,6 +23,7 @@ from pathlib import Path
 from hotwell import steam_properties as sp
 from hotwell import units as U
 from hotwell.actions import ACTION_SCHEMA
+from hotwell.local import LOCAL_SPEC
 from hotwell.plant import load_config
 from hotwell.procedures import load_procedures
 from hotwell.protection.tables import load_protection_table
@@ -161,6 +162,19 @@ def block_instruments() -> str:
                      f"{max(lo, hi):.{cu.decimals}f} {cu.unit}"])
     return _table(["Instrument", "Measures", "SI unit", "SI range", "Resolution",
                    "Customary range"], rows)
+
+
+def block_local() -> str:
+    lc = load_config().get("local_indicators", {})
+    rows = []
+    for s in LOCAL_SPEC:
+        c = lc.get(s.name, {})
+        rows.append([f"`{s.name}`", s.description, f"`{s.truth}`",
+                     f"{_si(s.lo, 'm')} … {_si(s.hi, 'm')}",
+                     f"{c.get('resolution', 0.0127) / 0.0254:g} in",
+                     f"{c.get('sigma', 0.00635) / 0.0254:g} in"])
+    return _table(["Indicator", "Reads", "True value (`Aux`)", "Visible range",
+                   "Resolution", "Reading error (1 sigma)"], rows)
 
 
 def block_actions() -> str:
@@ -330,7 +344,8 @@ def block_arp(cid: str) -> str:
 
 BLOCKS = {
     "design_point": block_design_point, "equipment": block_equipment,
-    "instruments": block_instruments, "actions": block_actions, "loops": block_loops,
+    "instruments": block_instruments, "local": block_local, "actions": block_actions,
+    "loops": block_loops,
     "protection": block_protection, "procedures": block_procedures,
 }
 

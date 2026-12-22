@@ -74,6 +74,29 @@ Two derived quantities are not instruments of their own. Shaft speed is
 read off `frequency` (2-pole, 60 Hz = 3600 rpm). Saturation temperatures
 follow from the pressures.
 
+## Local indicators (read on rounds)
+
+Gauge glasses on the drum, the hotwell and the deaerator. They are not
+transmitters and do not appear in the observation: nothing reads them unless
+asked (`Simulator.read_local`), as an operator reads them on rounds. Each
+reading is the **true** level plus a reading error, rounded to the nearest
+half inch, so an instrument fault never reaches it: a gauge glass that
+disagrees with its transmitter points at the transmitter, and one that agrees
+points at the plant. The drum glass shows the collapsed level, the same
+quantity the drum-level transmitter is calibrated to. A level beyond the
+visible range reads off scale (above or below the glass). Each glass draws its
+reading error from its own random stream, one draw per reading, so a run and
+its fault-free twin read at the same times share every reading error.
+<!-- src: src/hotwell/local.py::LocalIndicators.read -->
+
+<!-- BEGIN GENERATED: local -->
+| Indicator | Reads | True value (`Aux`) | Visible range | Resolution | Reading error (1 sigma) |
+|---|---|---|---|---|---|
+| `drum_glass` | drum gauge glass, level rel. NWL | `drum_level_collapsed` | -0.5 m … 0.5 m | 0.5 in | 0.25 in |
+| `hotwell_glass` | hotwell gauge glass, level rel. nominal | `hw_level_rel` | -1 m … 1.5 m | 0.5 in | 0.25 in |
+| `da_glass` | deaerator gauge glass, level rel. nominal | `da_level_rel` | -2.5 m … 1 m | 0.5 in | 0.25 in |
+<!-- END GENERATED: local -->
+
 ## Status lamps (always truthful)
 
 | Indication | Meaning |
