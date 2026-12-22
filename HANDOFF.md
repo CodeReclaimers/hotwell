@@ -64,6 +64,7 @@ Consumers:
 uv venv .venv && uv pip install -e '.[dev]'
 .venv/bin/python -m pytest                 # default gate (excludes the slow set)
 .venv/bin/python -m pytest -m slow -s      # 24-h quiet days, ring-downs, M5b G2
+.venv/bin/python scripts/run_tests.py      # either set, in parallel: add -m slow for the slow set
 .venv/bin/python -m ruff check .
 .venv/bin/python scripts/gen_manual.py --check   # manual's generated blocks are current
 ```

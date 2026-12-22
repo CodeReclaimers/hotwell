@@ -37,6 +37,9 @@ by `scripts/` and is never imported by the package.
 .venv/bin/python -m ruff check .
 ```
 
+`scripts/run_tests.py` runs the same tests as several pytest processes at once (add
+`-m slow` for the slow set). It needs nothing beyond the dev dependencies.
+
 ## Run a scenario
 
 ```bash
