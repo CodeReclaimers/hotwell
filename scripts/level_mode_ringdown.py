@@ -16,7 +16,7 @@ delta = ln|x_i / x_{i+2}|, zeta = delta / sqrt(4 pi^2 + delta^2). Only
 extrema above 10 % of the largest deviation count, so the estimate isn't
 fitted to the noise floor of a decayed response. A well-damped response
 leaves fewer than three such extrema, so a half-cycle estimate from the
-largest extremum and the one after it
+first downward extremum and the one after it
 (|x1/x2| = exp(pi zeta / sqrt(1 - zeta^2))) and an envelope ratio (largest
 |deviation| in the last 2 h over the first peak) are also reported.
 """
@@ -73,20 +73,19 @@ def ringdown(drum: str = "astrom_bell", trim: dict | None = None,
     zetas = [dl / float(np.sqrt(4 * np.pi ** 2 + dl ** 2)) for dl in decs]
     # Half-cycle estimate for well-damped responses that leave < 3 extrema above
     # the floor: |x1/x2| over half a period = exp(pi*zeta/sqrt(1-zeta^2)).
-    # The half cycle starts at the LARGEST extremum, not the first: with the
-    # D1 drum closure a load increase swells the level first (a fast
-    # steam-volume response, +21 mm after smoothing) before the slow mode's
-    # own first half-swing (-26 mm), and swell-to-undershoot is not a
-    # ring-down ratio. The slow mode's first half-swing is its largest, so
-    # this picks the same pair as before when there is no leading swell.
+    # The half cycle starts at the first DOWNWARD extremum. The disturbance is
+    # a load increase: on the Astrom-Bell drum the level first swells (a fast
+    # steam-volume response), then the slow mode begins with a downward swing,
+    # and swell-to-undershoot is not a ring-down ratio. Starting at the largest
+    # extremum (until 2026-12-22) picked the swell once the transmitters read
+    # the collapsed level: +29.7 mm against -21.8 mm.
     zeta_half = None
     half_cycle = None
-    if len(alt) >= 2:
-        i0 = int(np.argmax([abs(x) for _, x in alt]))
-        if i0 + 1 < len(alt):
-            half_cycle = (alt[i0], alt[i0 + 1])
-            dh = float(np.log(abs(alt[i0][1] / alt[i0 + 1][1])))
-            zeta_half = dh / float(np.sqrt(np.pi ** 2 + dh ** 2))
+    i0 = next((i for i, (_, x) in enumerate(alt) if x < 0.0), None)
+    if i0 is not None and i0 + 1 < len(alt):
+        half_cycle = (alt[i0], alt[i0 + 1])
+        dh = float(np.log(abs(alt[i0][1] / alt[i0 + 1][1])))
+        zeta_half = dh / float(np.sqrt(np.pi ** 2 + dh ** 2))
     # Envelope check that works damped or not: residual oscillation in the
     # window [t_end - 2 h, t_end] relative to the first peak.
     late = t > t_end - 7200.0
@@ -128,7 +127,7 @@ def main() -> None:
     print("zeta: " + ", ".join(f"{v:+.3f}" for v in r["zetas"][:8]))
     zh = r["zeta_half_cycle"]
     hc = r["half_cycle"]
-    print("zeta (half cycle from the largest extremum): "
+    print("zeta (half cycle from the first downward extremum): "
           + (f"{zh:+.3f} from ({hc[0][0]:.0f} s, {hc[0][1] * 1e3:+.1f} mm) -> "
              f"({hc[1][0]:.0f} s, {hc[1][1] * 1e3:+.1f} mm)" if zh is not None else "n/a"))
     print(f"late (last 2 h) max |dev| / first peak: {r['late_over_first_peak']:.3f}")

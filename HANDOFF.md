@@ -305,9 +305,11 @@ D1–D19 are phase 1 (0.1.0); D20 onward are 0.4.0.
   Back-calculation absorbed −kp·e while the makeup valve sat closed during a CP
   outage (I ≈ +8) and kicked the valve open with the level above setpoint. The default
   stays `backcalc` for every other loop.
-- **D27 — M5b G2 gated on time means over 6000–11000 s** (spec deviation, recorded):
+- **D27 — M5b G2 gated on time means over 11000–16000 s** (spec deviation, recorded):
   the loop hunts on the 1 mm level resolution (makeup 0.84–1.18 kg/s around 1.00), a
   quantization limit cycle.
+  The window was 6000–11000 s until 2026-12-22; since the hotwell was enlarged to
+  16 m² the makeup valve opens just before 6000 s and that window held its overshoot.
 - **D28 — procedure design (M6).**
   - Step kinds do / hold / trim / ack_active; contingencies via goto.
   - Fixed 5 s reaction by default, lognormal from the `operator` stream when

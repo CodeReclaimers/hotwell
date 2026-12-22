@@ -59,23 +59,22 @@ def test_conditional_anti_windup_does_not_kick_a_closed_valve_open():
 
 # ------------------------------------------------------------- G2 leak steady state
 
-@pytest.mark.slow   # 2 x 11000 s of sim (~100 s wall); run with pytest -m slow
+@pytest.mark.slow   # 2 x 16000 s of sim; run with pytest -m slow
 @pytest.mark.parametrize("fidelity", sorted(FIDELITIES))
 def test_g2_leak_steady_state_makeup_matches_leak(fidelity):
-    """1 kg/s leak from t = 10 s; the makeup loop takes over at ~1150-1210 s.
-    Gate on MEANS over t 6000-11000 s, not instantaneous values: the loop
-    hunts on the 1 mm hotwell-level resolution (kp 13/m -> 0.13 kg/s per LSB),
-    a quantization limit cycle like the governor's 0.01 Hz dither. The window
-    starts ~2 AB slow-mode periods (~2490 s) after makeup takes over: at
-    4000-6000 s the AB drum is still shedding inventory (-16.9 kg) and the
-    makeup mean reads -1.18 %; over 6000-11000 s it is +0.14 % (measured
-    2026-11-07). Spec deviation (G2 said "makeup = leak +- 1 %"); recorded in
-    HANDOFF."""
+    """1 kg/s leak from t = 10 s; the makeup valve opens shortly before 6000 s,
+    once the leak has drawn the 16 m2 hotwell down to the makeup setpoint.
+    Gate on MEANS over t 11000-16000 s, not instantaneous values: the loop
+    hunts on the 1 mm hotwell-level resolution, a quantization limit cycle like
+    the governor's 0.01 Hz dither. The window was 6000-11000 s until 2026-12-22;
+    since the hotwell was enlarged that includes the loop's first overshoot,
+    while the hotwell regains about 49 kg and makeup exceeds the leak by about
+    1 %. Spec deviation (G2 said "makeup = leak +- 1 %"); recorded in HANDOFF."""
     sim = _run(_sim([ScenarioEvent(10.0, "tube_leak", {"m_dot_design": 1.0})],
-                    fidelity=fidelity, max_t=11000.0), 6000.0)
+                    fidelity=fidelity, max_t=16000.0), 11000.0)
     rec = []
     k = 0
-    while sim.t < 11000.0 - 0.5 * sim.dt:
+    while sim.t < 16000.0 - 0.5 * sim.dt:
         sim.step()
         k += 1
         if k % 20 == 0:
@@ -84,7 +83,7 @@ def test_g2_leak_steady_state_makeup_matches_leak(fidelity):
                         v["feed_flow"] - v["steam_flow"] - a.m_peg))
     leak, mu, hw, imb = (np.array(c) for c in zip(*rec, strict=True))
     rep = sim.audit()
-    print(f"\n{fidelity} (t 6000-11000 s): leak {leak.mean():.4f} kg/s; makeup mean "
+    print(f"\n{fidelity} (t 11000-16000 s): leak {leak.mean():.4f} kg/s; makeup mean "
           f"{mu.mean():.4f} ({mu.mean() / leak.mean() - 1:+.3%}), range {mu.min():.3f}.."
           f"{mu.max():.3f}, std {mu.std():.3f}; hotwell mean {hw.mean() * 1e3:+.2f} mm "
           f"(range {hw.min() * 1e3:+.1f}..{hw.max() * 1e3:+.1f}); sensed feed - steam - "
