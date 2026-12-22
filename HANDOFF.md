@@ -387,6 +387,9 @@ Recorded 2026-11-29 (0.4.1), not pursued:
     LOLO. In astrom_bell feed drops to about a third of its initial value and the
     pressure creeps to 8.8 or 9.1 MPa. At 36 MW the valve holds in both models.
     `test_041` uses 36 MW.
+  - Decision (Alan, 2026-12-22): leave as a recorded limitation. For reference,
+    boiling off maximum firing (249 MW) with no feed is about 178 kg/s at
+    8.6 MPa, roughly twice what the valve passes.
 - **Other trips still read the panel instrument**, so one transmitter fault can
   blind them or cause a spurious trip: OVERSPEED and UF_TRIP (`frequency`;
   overspeed protection is normally mechanical or independent), the four NPSH
