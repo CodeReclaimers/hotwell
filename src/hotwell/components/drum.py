@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from hotwell import steam_properties as sp
 from hotwell.state import StateRegistry
 
 
@@ -105,25 +106,20 @@ class TwoStateDrum(DrumBoiler):
 
     def solve_closure(self, m: float, u: float) -> tuple[float, float]:
         """Return (p [Pa], quality x [-]) with M*v_mix = V, M*u_mix = U."""
-        from hotwell import steam_properties as sp
-
         v_spec = self.p.v_total / m
         u_spec = u / m
         p = self._p_warm
         x = self._x_warm
         for _ in range(30):
-            vf = sp.v_f(p)
-            vg = sp.v_g(p)
-            uf = sp.u_f(p)
-            ug = sp.u_g(p)
+            vf, vg, uf, ug, dvf, dvg, duf, dug = sp.sat_vu(p)
             vfg = vg - vf
             ufg = ug - uf
             f1 = vf + x * vfg - v_spec
             f2 = uf + x * ufg - u_spec
             # Jacobian
-            j11 = sp.dv_f_dp(p) + x * (sp.dv_g_dp(p) - sp.dv_f_dp(p))
+            j11 = dvf + x * (dvg - dvf)
             j12 = vfg
-            j21 = sp.du_f_dp(p) + x * (sp.du_g_dp(p) - sp.du_f_dp(p))
+            j21 = duf + x * (dug - duf)
             j22 = ufg
             det = j11 * j22 - j12 * j21
             dp = (-f1 * j22 + f2 * j12) / det
@@ -154,8 +150,6 @@ class TwoStateDrum(DrumBoiler):
         return p, x
 
     def outputs(self, y: np.ndarray | list[float]) -> DrumOutputs:
-        from hotwell import steam_properties as sp
-
         m = y[self.i_m]
         u = y[self.i_u]
         p, x = self.solve_closure(m, u)
@@ -183,7 +177,6 @@ class TwoStateDrum(DrumBoiler):
         evaluation at y). Pressure or quality at a clamp, or a residual, means
         no saturated mixture of mass M fills the volume with energy U: the drum
         is solid (overfilled), dry, or outside the property fits."""
-        from hotwell import steam_properties as sp
         p, x = self._p_warm, self._x_warm
         if not self.p.p_min < p < self.p.p_max:
             return f"drum pressure at the property-fit clamp ({p:.4g} Pa)"
@@ -199,7 +192,6 @@ class TwoStateDrum(DrumBoiler):
 
     def steady_init(self, y: np.ndarray, p0: float, m_fw: float,
                     q_fire: float) -> None:
-        from hotwell import steam_properties as sp
         v_liq = self.p.v_liq_nwl
         v_stm = self.p.v_total - v_liq
         m = v_liq / sp.v_f(p0) + v_stm / sp.v_g(p0)
@@ -323,21 +315,28 @@ class AstromBellDrum(DrumBoiler):
 
     # ------------------------------------------------------------- properties
 
+    _props_at = None      # pressure of the last evaluation, and its result
+    _props_last = None
+
     def _props(self, p: float):
-        """Saturation properties + d/dp at (clamped) pressure p."""
-        from hotwell import steam_properties as sp
+        """Saturation properties + d/dp at (clamped) pressure p. A function of p
+        alone; outputs(), derivatives() and envelope() ask for the same p within
+        a step, so the last result is kept."""
+        if p == self._props_at:
+            return self._props_last
+        asked = p
         if p < self.p.p_min:
             p = self.p.p_min
         elif p > self.p.p_max:
             p = self.p.p_max
-        vf = sp.v_f(p)
-        vg = sp.v_g(p)
+        vf, vg, hf, hg, dvf, dvg, dhf, dhg, dtsat = sp.sat_vh(p)
         rw = 1.0 / vf
         rs = 1.0 / vg
-        drw = -sp.dv_f_dp(p) * rw * rw
-        drs = -sp.dv_g_dp(p) * rs * rs
-        return (p, rw, rs, sp.h_f(p), sp.h_g(p), drw, drs,
-                sp.dh_f_dp(p), sp.dh_g_dp(p), sp.dtsat_dp(p))
+        drw = -dvf * rw * rw
+        drs = -dvg * rs * rs
+        self._props_at = asked
+        self._props_last = (p, rw, rs, hf, hg, drw, drs, dhf, dhg, dtsat)
+        return self._props_last
 
     @staticmethod
     def _void(ar: float, rw: float, rs: float, drw: float, drs: float):
@@ -400,7 +399,6 @@ class AstromBellDrum(DrumBoiler):
     # -------------------------------------------------------------- interface
 
     def outputs(self, y: list[float]) -> DrumOutputs:
-        from hotwell import steam_properties as sp
         p = y[self.i_p]
         _, rw, rs, _, _, drw, drs, _, _, _ = self._props(p)
         _, av, _, _ = self._void(y[self.i_ar], rw, rs, drw, drs)

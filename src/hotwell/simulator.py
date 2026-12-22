@@ -296,10 +296,10 @@ class Simulator:
         aux recomputed at the accepted state (for sensing/audit)."""
         f = self.plant.deriv
         y, dt, cmds, disc = self.y, self.dt, self.commands, self.disc
-        k1, _ = f(y, cmds, disc)
-        k2, _ = f(y + 0.5 * dt * k1, cmds, disc)
-        k3, _ = f(y + 0.5 * dt * k2, cmds, disc)
-        k4, _ = f(y + dt * k3, cmds, disc)
+        k1, _ = f(y, cmds, disc, False)
+        k2, _ = f(y + 0.5 * dt * k1, cmds, disc, False)
+        k3, _ = f(y + 0.5 * dt * k2, cmds, disc, False)
+        k4, _ = f(y + dt * k3, cmds, disc, False)
         y_new = y + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
         _, aux = f(y_new, cmds, disc)
         return y_new, aux

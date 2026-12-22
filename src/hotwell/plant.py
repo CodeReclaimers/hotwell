@@ -276,8 +276,11 @@ class Plant:
 
     # ------------------------------------------------------------------ deriv
 
-    def deriv(self, y, cmds: Commands, disc: Discrete) -> tuple[np.ndarray, Aux]:
-        """Full plant derivative at state y with commands/discrete frozen."""
+    def deriv(self, y, cmds: Commands, disc: Discrete,
+              want_aux: bool = True) -> tuple[np.ndarray, Aux | None]:
+        """Full plant derivative at state y with commands/discrete frozen.
+        want_aux=False returns None for the Aux (the RK4 stages discard it);
+        side effects (solver warm starts) are the same either way."""
         yl = y.tolist() if isinstance(y, np.ndarray) else list(y)
         ydot = [0.0] * self.n_states
 
@@ -383,6 +386,8 @@ class Plant:
         self.throttle.deriv(yl, ydot, cmds.throttle_cmd, "throttle" in st, rf["throttle"])
         self.firing.deriv(yl, ydot, cmds.firing_cmd, "firing" in st, rf["firing"])
 
+        if not want_aux:
+            return np.asarray(ydot), None
         h_exh = h_g - w_t
         aux = Aux(
             p_drum=p_drum, drum_level=drum_out.level, h_g_drum=h_g,

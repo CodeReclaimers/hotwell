@@ -78,14 +78,6 @@ class PathFlowResult:
     cav: tuple[float, float]      # per-pump head degradation factor [-]
 
 
-def _cav_factor(margin: float) -> float:
-    """Smooth head degradation: 1 above margin 0, falling below (C1 at 0)."""
-    if margin >= 0.0:
-        return 1.0
-    r = margin / 0.5
-    return 1.0 / (1.0 + r * r)
-
-
 def _split(a1: float, b1: float, a2: float, b2: float, q_tot: float) -> tuple[float, float]:
     """Split q_tot between parallel pumps with head curves a_i - b_i q^2 at
     equal delivered head; branches clamp at zero flow (check valves)."""
@@ -132,26 +124,45 @@ def solve_path_flow(
     monotone decreasing in Q => unique root; bisection-safeguarded secant,
     warm-started. Returns zero flow if the path cannot flow forward (check valve).
     """
+    # Half of the simulator's run time is spent here, hence the pump parameters
+    # read once and PumpUnit.npsh_required written out in detail().
     pg = rho * G
     x_eff = x_valve if x_valve > 1e-4 else 1e-4
     rv = rho / (cv * x_eff)  # dp_valve = (rv*Q)^2
     rv2 = rv * rv
+    pp0 = pumps[0].p
+    pp1 = pumps[1].p
+    s1, s2 = speeds
+    a1u = pp0.h0 * head_factors[0] * s1 * s1
+    a2u = pp1.h0 * head_factors[1] * s2 * s2
+    k0 = pp0.k
+    k1 = pp1.k
+    ks0 = pp0.k_suction
+    ks1 = pp1.k_suction
+    na0, nb0 = pp0.npsh_a, pp0.npsh_b
+    na1, nb1 = pp1.npsh_a, pp1.npsh_b
 
     def detail(q_tot: float) -> tuple[float, float, float, float, float, float, float]:
-        s1, s2 = speeds
-        a1u = pumps[0].p.h0 * head_factors[0] * s1 * s1
-        a2u = pumps[1].p.h0 * head_factors[1] * s2 * s2
-        q1, q2 = _split(a1u, pumps[0].p.k, a2u, pumps[1].p.k, q_tot)
-        m1 = p_vap_margin + suction_head - pumps[0].p.k_suction * q1 * q1 \
-            - pumps[0].npsh_required(q1)
-        m2 = p_vap_margin + suction_head - pumps[1].p.k_suction * q2 * q2 \
-            - pumps[1].npsh_required(q2)
-        c1 = _cav_factor(m1)
-        c2 = _cav_factor(m2)
+        q1, q2 = _split(a1u, k0, a2u, k1, q_tot)
+        m1 = p_vap_margin + suction_head - ks0 * q1 * q1 - (na0 + nb0 * q1 * q1)
+        m2 = p_vap_margin + suction_head - ks1 * q2 * q2 - (na1 + nb1 * q2 * q2)
+        # head degradation: 1 above margin 0, falling smoothly below (C1 at 0)
+        if m1 >= 0.0:
+            c1 = 1.0
+        else:
+            r = m1 / 0.5
+            c1 = 1.0 / (1.0 + r * r)
+        if m2 >= 0.0:
+            c2 = 1.0
+        else:
+            r = m2 / 0.5
+            c2 = 1.0 / (1.0 + r * r)
         # degraded curves, re-split, common head
-        a1, b1 = c1 * a1u, c1 * pumps[0].p.k
-        a2, b2 = c2 * a2u, c2 * pumps[1].p.k
-        q1, q2 = _split(a1, b1, a2, b2, q_tot)
+        a1, b1 = c1 * a1u, c1 * k0
+        a2, b2 = c2 * a2u, c2 * k1
+        # without cavitation the curves, and so the split, are unchanged
+        if c1 != 1.0 or c2 != 1.0:
+            q1, q2 = _split(a1, b1, a2, b2, q_tot)
         if q1 > 0.0:
             head = a1 - b1 * q1 * q1
         elif q2 > 0.0:
@@ -160,39 +171,41 @@ def solve_path_flow(
             head = max(a1, a2, 0.0)
         return head, q1, q2, m1, m2, c1, c2
 
-    def resid(q_tot: float) -> float:
-        head = detail(q_tot)[0]
-        return p_supply + pg * head - k_line * q_tot * q_tot - rv2 * q_tot * q_tot - p_demand
-
-    r0 = resid(0.0)
+    d = detail(0.0)
+    r0 = p_supply + pg * d[0] - p_demand
     if r0 <= 0.0:
-        head, q1, q2, m1, m2, c1, c2 = detail(0.0)
+        head, q1, q2, m1, m2, c1, c2 = d
         return PathFlowResult(0.0, 0.0, (0.0, 0.0), head, (m1, m2), (c1, c2))
 
-    q_hi = 3.0 * (pumps[0].p.q_rated + pumps[1].p.q_rated)
+    q_hi = 3.0 * (pp0.q_rated + pp1.q_rated)
     lo, hi = 0.0, q_hi
     q = q_warm if 0.0 < q_warm < q_hi else 0.5 * q_hi
-    rq = resid(q)
+    d = detail(q)
+    rq = p_supply + pg * d[0] - k_line * q * q - rv2 * q * q - p_demand
     # Converge on STEP SIZE to machine precision, not on a loose residual:
     # outer solvers (steady-state root, RK4 stages) probe this function with
     # tiny state perturbations, so the returned flow must be a smooth function
     # of the inputs — a warm-start-dependent early exit turns their finite
     # differences into noise (found via a near-null Jacobian column in the
     # steady-state solve).
+    dq = 1e-7 * q_hi
+    tol = 1e-13 * q_hi
     for _ in range(80):
         if rq > 0.0:
             lo = q
         else:
             hi = q
-        dq = 1e-7 * q_hi
-        drdq = (resid(q + dq) - rq) / dq
+        qp = q + dq
+        drdq = ((p_supply + pg * detail(qp)[0] - k_line * qp * qp - rv2 * qp * qp - p_demand)
+                - rq) / dq
         q_new = q - rq / drdq if drdq < 0.0 else 0.5 * (lo + hi)
         if not (lo < q_new < hi):
             q_new = 0.5 * (lo + hi)
         step = abs(q_new - q)
         q = q_new
-        rq = resid(q)
-        if step < 1e-13 * q_hi:
+        d = detail(q)
+        rq = p_supply + pg * d[0] - k_line * q * q - rv2 * q * q - p_demand
+        if step < tol:
             break
-    head, q1, q2, m1, m2, c1, c2 = detail(q)
+    head, q1, q2, m1, m2, c1, c2 = d
     return PathFlowResult(rho * q, q, (q1, q2), head, (m1, m2), (c1, c2))

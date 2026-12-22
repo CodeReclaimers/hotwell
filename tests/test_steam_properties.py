@@ -92,3 +92,20 @@ def test_range_monotonicity_psat():
     ps = [sp.psat(t) for t in ts]
     assert all(a < b for a, b in zip(ps, ps[1:], strict=False))
     assert math.isclose(sp.psat(100.0 + T0_K), 101.35e3, rel_tol=5e-3)
+
+
+def test_combined_properties_are_bit_identical_to_the_single_ones():
+    """sat_vh / sat_vu exist for speed only: every entry must equal the
+    single-property function exactly, or the golden trajectories move."""
+    vh = (sp.v_f, sp.v_g, sp.h_f, sp.h_g, sp.dv_f_dp, sp.dv_g_dp, sp.dh_f_dp,
+          sp.dh_g_dp, sp.dtsat_dp)
+    vu = (sp.v_f, sp.v_g, sp.u_f, sp.u_g, sp.dv_f_dp, sp.dv_g_dp, sp.du_f_dp,
+          sp.du_g_dp)
+    n = 20000
+    bad = 0
+    for i in range(n + 1):
+        p = 3.0e6 + 9.0e6 * i / n
+        bad += sp.sat_vh(p) != tuple(f(p) for f in vh)
+        bad += sp.sat_vu(p) != tuple(f(p) for f in vu)
+    print(f"{n + 1} pressures, 3-12 MPa: {bad} combined evaluations differ")
+    assert bad == 0

@@ -405,6 +405,29 @@ def du_g_dp(p: float) -> float:
     return _horner(_D_UG, log(p / P_REF)) / p
 
 
+# Several of the above at one pressure, for the drum models, which need them all
+# in every derivative evaluation. One logarithm instead of one per property; the
+# results are bit-identical to the single-property functions
+# (tests/test_steam_properties.py).
+
+def sat_vh(p: float) -> tuple[float, ...]:
+    """(v_f, v_g, h_f, h_g, dv_f_dp, dv_g_dp, dh_f_dp, dh_g_dp, dtsat_dp) (3–12 MPa)."""
+    z = log(p / P_REF)
+    vg = exp(_horner(_LNVG, z))
+    return (_horner(_VF, z), vg, _horner(_HF, z), _horner(_HG, z),
+            _horner(_D_VF, z) / p, vg * _horner(_D_LNVG, z) / p,
+            _horner(_D_HF, z) / p, _horner(_D_HG, z) / p, _horner(_D_TSAT, z) / p)
+
+
+def sat_vu(p: float) -> tuple[float, ...]:
+    """(v_f, v_g, u_f, u_g, dv_f_dp, dv_g_dp, du_f_dp, du_g_dp) (3–12 MPa)."""
+    z = log(p / P_REF)
+    vg = exp(_horner(_LNVG, z))
+    return (_horner(_VF, z), vg, _horner(_UF, z), _horner(_UG, z),
+            _horner(_D_VF, z) / p, vg * _horner(_D_LNVG, z) / p,
+            _horner(_D_UF, z) / p, _horner(_D_UG, z) / p)
+
+
 # ----- Family B: low-pressure saturation, valid 303.15..423.15 K ----------------
 
 def psat(t: float) -> float:
