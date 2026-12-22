@@ -27,6 +27,16 @@ def test_default_is_collapsed_and_bad_values_are_refused():
         _sim("dp")
 
 
+def test_config_without_the_key_reads_froth():
+    """Documented fallback (README, manual 02, baseline.yaml): a config written
+    before the key existed keeps the froth reading."""
+    cfg = load_config()
+    del cfg["sensors"]["drum_level_reads"]
+    reads = Simulator(cfg, seed=0).plant.drum_level_reads
+    print(f"\nkey missing: transmitters read {reads}")
+    assert reads == "froth"
+
+
 @pytest.mark.parametrize("fidelity", sorted(FIDELITIES))
 @pytest.mark.parametrize("eco", [False, True])
 @pytest.mark.parametrize("load_mw", [36.0, 60.0, 66.0])

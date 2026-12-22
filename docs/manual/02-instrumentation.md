@@ -46,9 +46,23 @@ the water alone, as a pressure-difference transmitter does, calibrated to read
 zero at normal water level at the design point. The physical surface (the
 froth level, water plus the steam bubbles below it) is not instrumented. In
 steady operation the two agree at every load; in transients they differ, the
-froth level swelling more. (The configuration setting sensors.drum_level_reads = froth
-restores the earlier froth-reading transmitter.)
+froth level swelling more. The reading is not corrected for water density away
+from the design pressure.
 <!-- src: src/hotwell/plant.py::Plant.drum_level_measured -->
+
+The plant configuration chooses this, with the key drum_level_reads in its
+sensors section:
+
+| Setting | The transmitters read |
+|---|---|
+| collapsed | the water alone (the standard configuration) |
+| froth | the physical surface, bubbles included (the behaviour before this setting existed) |
+| key missing | the same as froth, so that older configuration files behave as they did |
+
+Any other value is refused when the plant is built. The setting matters only on
+the Åström–Bell drum; the two-state drum has no steam below the surface, so both
+settings read the same. This manual describes the standard configuration.
+<!-- src: src/hotwell/plant.py::Plant.__init__; src/hotwell/data/baseline.yaml (sensors.drum_level_reads) -->
 
 Two derived quantities are not instruments of their own. Shaft speed is
 read off `frequency` (2-pole, 60 Hz = 3600 rpm). Saturation temperatures

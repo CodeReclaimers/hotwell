@@ -394,7 +394,8 @@ Recorded 2026-11-29 (0.4.1), not pursued:
   `sensors.drum_level_reads: collapsed`, `froth` restores the earlier behaviour).
   Known simplifications: the reading is the water volume over the drum area, with
   no correction for density away from 8 MPa and no steam-column weight. A config
-  without the key reads froth. Figures elsewhere in this file for astrom_bell
+  without the key reads froth (Alan confirmed, 2026-12-22; documented in README,
+  manual 02 and `baseline.yaml`). Figures elsewhere in this file for astrom_bell
   level transients and trips predate this.
 - **Other trips still read the panel instrument**, so one transmitter fault can
   blind them or cause a spurious trip: OVERSPEED and UF_TRIP (`frequency`;

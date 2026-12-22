@@ -126,6 +126,8 @@ class Plant:
 
     def __init__(self, cfg: dict) -> None:
         self.cfg = cfg
+        # a config from before this key existed keeps the reading it had (froth);
+        # baseline.yaml states collapsed
         reads = cfg.get("sensors", {}).get("drum_level_reads", "froth")
         if reads not in ("collapsed", "froth"):
             raise ValueError(f"sensors.drum_level_reads: {reads!r}; use collapsed or froth")

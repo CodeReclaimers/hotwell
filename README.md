@@ -40,6 +40,18 @@ by `scripts/` and is never imported by the package.
 `scripts/run_tests.py` runs the same tests as several pytest processes at once (add
 `-m slow` for the slow set). It needs nothing beyond the dev dependencies.
 
+## Configuration
+
+`load_config()` returns the standard plant, `src/hotwell/data/baseline.yaml`; every
+setting is there, most with a comment. `load_config(path)` reads a complete file of your own
+instead: nothing is filled in from the standard one, so start from a copy.
+
+One setting has a fallback that differs from the standard plant.
+`sensors.drum_level_reads` chooses what the drum-level transmitters measure:
+`collapsed` (the water alone; standard) or `froth` (bubbles included). A file without
+the key gets `froth`, the behaviour before the setting existed. See chapter 02 of the
+[operating manual](docs/manual/00-index.md).
+
 ## Run a scenario
 
 ```bash
