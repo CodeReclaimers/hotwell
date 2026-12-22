@@ -379,6 +379,11 @@ Recorded 2026-11-29 (0.4.1), not pursued:
     stuck-transmitter case.
   - Options: size the valve for maximum evaporation; add a boiler trip on
     turbine trip, as many units without steam bypass have; or both.
+  - Update 2026-12-22: the turbine-trip case is gone, the furnace now trips with
+    the dead bus. The capacity question remains for a load loss with the bus
+    alive and a stuck pressure transmitter: losing the non-vital load, the valve
+    holds 8.6 MPa at 36 MW, but the drum reaches 10.3 MPa (two_state) or 8.8 MPa
+    (astrom_bell) at 60 MW and 10.5 or 9.1 MPa at 66 MW. `test_041` uses 36 MW.
 - **Other trips still read the panel instrument**, so one transmitter fault can
   blind them or cause a spurious trip: OVERSPEED and UF_TRIP (`frequency`;
   overspeed protection is normally mechanical or independent), the four NPSH

@@ -79,14 +79,18 @@ def test_level_fault_on_control_transmitter_no_longer_blinds_hihi(kind):
 
 # ------------------------------------------------------ safety valve (fix 2)
 
-def _overpressure(protection_path=None):
-    """Stuck drum-pressure transmitter, then a manual turbine trip: the throttle
-    closes, the pressure loop sees a frozen 8 MPa and keeps firing. Runs with
-    the simulator's stopping rule (plant dead or envelope exit) for <= 600 s."""
-    sim = _sim(protection_path=protection_path)
+def _overpressure(model, protection_path=None):
+    """Stuck drum-pressure transmitter, then loss of the non-vital load at 36 MW:
+    the governor closes the throttle, the pressure loop sees a frozen 8 MPa and
+    keeps firing. Runs with the simulator's stopping rule (plant dead or envelope
+    exit) for <= 600 s. The bus stays alive, so the furnace and the feed pumps do
+    too; after a turbine trip (this test's scenario until 2026-12-22) the furnace
+    trips with the bus and the pressure cannot rise."""
+    sim = _sim(model=model, three_element=model == "astrom_bell", load_mw=36.0,
+               protection_path=protection_path)
     sim.sensors.faults["drum_pressure"] = SensorFault(kind="stuck", t_start=0.0)
     _steps(sim, 1.0)
-    sim.apply_actions({"trips.manual_turbine": True})
+    sim.apply_actions({"loads.nonvital.connect": False})
     p_max, opened = 0.0, False
     for _ in range(int(600 / sim.dt)):
         obs = sim.step()
@@ -107,21 +111,25 @@ def _table_040(tmp_path):
     return path
 
 
-def test_safety_valve_lifts_on_process_pressure_with_a_stuck_transmitter(tmp_path):
+@pytest.mark.parametrize("model", ["astrom_bell", "two_state"])
+def test_safety_valve_lifts_on_process_pressure_with_a_stuck_transmitter(tmp_path, model):
     """With the valve on the process pressure it lifts although the transmitter
-    is frozen at 8 MPa; the control (0.4.0 routing, valve on the sensed value)
-    never lifts and peaks higher. The peak with the valve open (~10.7 MPa) is a
-    separate capacity limit, recorded in HANDOFF: after a turbine trip the dead
-    bus stops all feed and 80 % firing boils off more than the valve passes."""
-    sim, p_max, opened = _overpressure()
-    sim0, p_max0, opened0 = _overpressure(protection_path=_table_040(tmp_path))
-    print(f"\nprocess channel: valve lifted {opened}, max true drum pressure "
-          f"{p_max / 1e6:.3f} MPa, sensed {sim.last_obs.values['drum_pressure'] / 1e6:.3f} MPa, "
-          f"end t={sim.t:.1f} dead={sim.disc.plant_dead} envelope {sim.envelope_exit}"
-          f"\nsensed channel (0.4.0): valve lifted {opened0}, max {p_max0 / 1e6:.3f} MPa, "
-          f"end t={sim0.t:.1f} dead={sim0.disc.plant_dead} envelope {sim0.envelope_exit}")
+    is frozen at 8 MPa, and holds the drum at its 8.6 MPa setpoint; the control
+    (0.4.0 routing, valve on the sensed value) never lifts and the pressure runs
+    past the setpoint until the run ends. 36 MW because the valve can carry the
+    steam there; from 60 MW it lifts but the pressure still climbs."""
+    lift = 8.6e6
+    sim, p_max, opened = _overpressure(model)
+    sim0, p_max0, opened0 = _overpressure(model, protection_path=_table_040(tmp_path))
+    for name, s, p, o in (("process channel", sim, p_max, opened),
+                          ("sensed channel (0.4.0)", sim0, p_max0, opened0)):
+        print(f"\n{model}, {name}: valve lifted {o}, max true drum pressure {p / 1e6:.3f} MPa, "
+              f"sensed {s.last_obs.values['drum_pressure'] / 1e6:.3f} MPa, end t={s.t:.1f} "
+              f"dead={s.disc.plant_dead} envelope {s.envelope_exit}")
+    assert not sim.rejected and not sim0.rejected
     assert opened and not opened0
-    assert p_max < p_max0 - 0.5e6
+    assert p_max < lift + 0.05e6
+    assert p_max0 > lift + 0.2e6
     assert sim.envelope_exit is None
 
 
