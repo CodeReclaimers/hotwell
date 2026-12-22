@@ -2,12 +2,14 @@
 """What a fault on the panel's `frequency` instrument does to the rotor (V11).
 
 Three wirings:
-  panel     governor and speed protection both read the instrument (the plant
-            before 2026-12-22)
-  current   protection.yaml as shipped: UF_SHED, UF_TRIP and OVERSPEED read
-            their own transmitter; the governor reads the instrument
-  governor  as current, and the governor also reads the separate transmitter
-            (an experiment made here by wrapping the controller; not in the plant)
+  panel    governor and speed protection both read the instrument (the plant
+           before 2026-12-22)
+  trips    UF_SHED, UF_TRIP and OVERSPEED read their own transmitter, the
+           governor the instrument (commit 4af5abe)
+  current  the plant as shipped: the governor has its own pickup as well
+
+The first two are made here, from an edited protection table and a wrapped
+controller. No operator acts in these runs.
 
 Usage: PYTHONPATH=src python scripts/speed_protection.py
 """
@@ -21,7 +23,7 @@ from hotwell.plant import load_config
 from hotwell.scenario import Scenario, ScenarioEvent
 from hotwell.simulator import Simulator
 
-WIRINGS = ("panel", "current", "governor")
+WIRINGS = ("panel", "trips", "current")
 MODELS = ("two_state", "astrom_bell")
 STUCK = ScenarioEvent(1.0, "sensor_fault", {"target": "frequency", "kind": "stuck"})
 #: name -> (scenario events, action at t = 5 s, run length [s])
@@ -70,11 +72,9 @@ def run(job):
                        for e in events)
         sim = Simulator(cfg, scenario=Scenario("speed", 7, 60.0, "islanded", events, t_end),
                         protection_path=path)
-    if wiring == "governor":
+    if wiring != "current":
         inner = sim.control.update
-        sim.control.update = lambda sensed, dt: inner(
-            {**sensed, "frequency": sim.sensors.last_protection.get(
-                "frequency", sensed["frequency"])}, dt)
+        sim.control.update = lambda sensed, _f, dt: inner(sensed, sensed["frequency"], dt)
     sim.initialize_steady_state(60.0)
     lo = hi = 60.0
     above = 0.0

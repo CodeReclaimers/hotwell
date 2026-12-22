@@ -20,7 +20,8 @@
 #        So a stuck control transmitter can no longer blind the drum-level
 #        trips or hold the safety valve shut (0.4.1, see CHANGELOG), nor the
 #        speed protection: UF_SHED, UF_TRIP, OVERSPEED (2026-12-22). The
-#        governor and FREQ_LO / FREQ_HI read the instrument.
+#        governor has its own pickup too; FREQ_LO / FREQ_HI read the
+#        instrument.
 # CP/FP overload trips are scenario-injected events, not table conditions.
 #
 # NOTE (0.2.0): the operator manual trips (`trips.manual_mft`,

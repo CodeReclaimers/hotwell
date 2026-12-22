@@ -84,10 +84,12 @@ class Simulator:
         self.y = self.plant.registry.initial_vector()
         self.disc = Discrete()
         table = load_protection_table(protection_path)
+        # separate transmitters: one per protection-channel condition, and the
+        # speed pickup the governor reads
+        separate = {c.signal for c in table.conditions if c.channel == "protection"}
         self.sensors = SensorBank(
             cfg.get("sensors", {}).get("noise"), self.streams, DT,
-            protected=tuple(sorted({c.signal for c in table.conditions
-                                    if c.channel == "protection"})))
+            protected=tuple(sorted(separate | {"frequency"})))
         self.load_driver = LoadDriver(self.plant.loads,
                                       cfg["loads"].get("noise"), self.streams, DT)
         self.fault_driver = FaultDriver(self.disc, DT)
@@ -440,8 +442,10 @@ class Simulator:
         #     (all frozen during RK4)
         self.load_driver.advance()
         self.fault_driver.advance(self.t)
-        # 2. controllers on previous sensed observation
-        cmds = self.control.update(self.last_obs.values, self.dt)
+        # 2. controllers on previous sensed observation; the governor on the
+        #    previous step's speed pickup
+        cmds = self.control.update(self.last_obs.values,
+                                   self.sensors.last_protection["frequency"], self.dt)
         if self.disc.mft:
             cmds = replace(cmds, firing_cmd=0.0)
         if self.disc.turbine_trip:

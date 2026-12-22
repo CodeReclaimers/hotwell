@@ -1,13 +1,16 @@
-"""Speed protection has its own transmitter (review item V11).
+"""The governor and the speed protection do not use the panel's frequency
+instrument (review item V11).
 
-The under-frequency load shed, the under-frequency trip and the overspeed trip
-read a protection transmitter, so a fault on the panel's `frequency` instrument
-neither blinds them nor makes them act. The governor and the FREQ_LO / FREQ_HI
-alarms still read the instrument."""
+The governor, the under-frequency load shed, the under-frequency trip and the
+overspeed trip read a separate speed transmitter. A fault on the panel's
+`frequency` instrument therefore does not move the plant, blind the protection
+or make it act. The FREQ_LO / FREQ_HI alarms and the operator read the
+instrument."""
 import pytest
 
 from hotwell.plant import load_config
 from hotwell.protection.tables import load_protection_table
+from hotwell.scenario import Scenario, ScenarioEvent
 from hotwell.sensors import SensorFault
 from hotwell.simulator import Simulator
 
@@ -15,13 +18,14 @@ SPEED_TRIPS = ("UF_SHED", "UF_TRIP", "OVERSPEED")
 MODELS = ("two_state", "astrom_bell")
 
 
-def _sim(model, load_mw=60.0, noise=None):
+def _sim(model, load_mw=60.0, noise=None, events=()):
     cfg = load_config()
     if noise is not None:
         cfg.setdefault("sensors", {})["noise"] = noise
     cfg["drum"]["model"] = model
     cfg["control"]["drum_level"]["three_element"] = model == "astrom_bell"
-    sim = Simulator(cfg, seed=7)
+    sim = Simulator(cfg, scenario=Scenario("speed", 7, load_mw, "islanded", tuple(events),
+                                           600.0))
     sim.initialize_steady_state(load_mw)
     return sim
 
@@ -66,46 +70,89 @@ def test_speed_transmitter_equals_the_instrument_without_a_fault():
     assert diffs == 0
 
 
+FAULTS = {"stuck": {}, "bias": {"bias": -2.0}, "drift": {"rate": 0.02},
+          "lag": {"tau_s": 20.0}, "noise_increase": {"factor": 50.0}}
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_instrument_fault_does_not_move_the_plant(model):
+    """Same load loss with and without each kind of fault on the panel
+    instrument: the plant states are bit-identical, only the reading differs.
+    (Before: stuck gave 121 Hz, drift 43 Hz, bias a spurious load shed.)"""
+    noise = {"frequency": {"sigma": 0.005, "tau": 0.0}}
+    out = {}
+    for kind in ("healthy", *FAULTS):
+        sim = _sim(model, noise=noise)
+        if kind != "healthy":
+            sim.sensors.faults["frequency"] = SensorFault(kind=kind, t_start=0.0,
+                                                          **FAULTS[kind])
+        _run(sim, 5.0)
+        sim.apply_actions({"loads.nonvital.connect": False})
+        lo, hi = _run(sim, 40.0)
+        out[kind] = (sim.state_history_hash, sim.observation_hash)
+        _show(f"{model} {kind}", sim, lo, hi)
+    for kind in FAULTS:
+        assert out[kind][0] == out["healthy"][0], kind
+        assert out[kind][1] != out["healthy"][1], kind
+
+
 @pytest.mark.parametrize("model", MODELS)
 def test_stuck_instrument_does_not_blind_the_overspeed_trip(model):
-    """Panel frequency stuck, then the non-vital load is lost. The governor sees
-    60 Hz and leaves the throttle open; the rotor ran to 121 Hz with no trip."""
-    sim = _sim(model)
-    sim.sensors.faults["frequency"] = SensorFault(kind="stuck", t_start=0.0)
-    _run(sim, 1.0)
-    sim.apply_actions({"loads.nonvital.connect": False})
+    """Panel frequency stuck, and a throttle that moves at 0.02/s: a load step
+    reaches the load shed, and the throttle cannot close fast enough after it."""
+    sim = _sim(model, events=[
+        ScenarioEvent(1.0, "sensor_fault", {"target": "frequency", "kind": "stuck"}),
+        ScenarioEvent(1.0, "actuator_slow", {"target": "throttle", "rate_factor": 0.02}),
+        ScenarioEvent(5.0, "set_load", {"target": "nonvital", "p0": 54.0e6})])
     lo, hi = _run(sim, 60.0)
     _show(model, sim, lo, hi)
+    assert lo < 58.8 and not sim.disc.nonvital_connected
     assert [c for _, c in sim.engine.first_out][:1] == ["OVERSPEED"]
     assert 66.0 < hi < 66.5
     assert sim.last_obs.values["frequency"] == pytest.approx(60.0, abs=0.02)
 
 
-@pytest.mark.parametrize("model,first", [("two_state", "UF_TRIP"),
-                                         ("astrom_bell", "DRUM_LVL_LOLO")])
-def test_drifting_instrument_does_not_blind_the_underfrequency_protection(model, first):
-    """The reading drifts up, so the governor slows the rotor. The shed acts on
-    the true frequency, which fell to 43 Hz in 900 s with neither shed nor trip.
-    In two_state the drift goes on to the under-frequency trip; in astrom_bell
-    the shed from 60 MW shrinks the drum level to its low-low trip first, as it
-    does with a healthy instrument (scripts/speed_protection.py)."""
-    sim = _sim(model)
-    sim.sensors.faults["frequency"] = SensorFault(kind="drift", rate=0.02, t_start=0.0)
-    lo, hi = _run(sim, 600.0)
+@pytest.mark.parametrize("model", MODELS)
+def test_stuck_instrument_does_not_blind_the_underfrequency_trip(model):
+    """Panel frequency stuck, and a vital load the turbine cannot carry: the
+    load shed is not enough and the under-frequency trip follows."""
+    sim = _sim(model, events=[
+        ScenarioEvent(1.0, "sensor_fault", {"target": "frequency", "kind": "stuck"}),
+        ScenarioEvent(5.0, "set_load", {"target": "vital", "p0": 90.0e6})])
+    lo, hi = _run(sim, 60.0)
     _show(model, sim, lo, hi)
     assert not sim.disc.nonvital_connected
-    assert [c for _, c in sim.engine.first_out][:1] == [first]
-    assert (56.5 < lo < 57.0) if first == "UF_TRIP" else (58.5 < lo < 58.8)
+    assert [c for _, c in sim.engine.first_out][:1] == ["UF_TRIP"]
+    assert lo < 57.0
+    assert sim.last_obs.values["frequency"] == pytest.approx(60.0, abs=0.02)
+
+
+def test_operator_trimming_to_a_wrong_reading_still_moves_the_plant():
+    """The remaining path from the instrument to the plant: a -0.5 Hz bias, and
+    an operator who raises the load reference until the panel reads 60 Hz."""
+    sim = _sim("two_state")
+    sim.sensors.faults["frequency"] = SensorFault(kind="bias", bias=-0.5, t_start=0.0)
+    _run(sim, 10.0)
+    before = sim._truth["frequency"]
+    ref = 60.0
+    for _ in range(12):
+        err = 60.0 - sim.last_obs.values["frequency"]
+        ref += max(-2.0, min(2.0, 20.0 * err))
+        sim.apply_actions({"governor.load_ref_mw": ref})
+        _run(sim, 30.0)
+    print(f"\ntrue frequency {before:.2f} -> {sim._truth['frequency']:.2f} Hz, panel "
+          f"{sim.last_obs.values['frequency']:.2f} Hz, load reference {ref:.1f} MW")
+    assert before == pytest.approx(60.0, abs=0.02)
+    assert sim._truth["frequency"] == pytest.approx(60.5, abs=0.05)
 
 
 @pytest.mark.parametrize("bias,spurious", [(-1.5, "UF_SHED"), (6.5, "OVERSPEED")])
 def test_biased_instrument_does_not_fire_the_speed_protection(bias, spurious):
-    """The first steps after the bias appears: the reading is past a setpoint,
-    the rotor is not. (Later the governor, which does read the instrument, moves
-    the true frequency.)"""
+    """The panel reading is past a setpoint, the rotor is not."""
     sim = _sim("two_state")
     sim.sensors.faults["frequency"] = SensorFault(kind="bias", bias=bias, t_start=0.0)
-    obs = sim.step()
+    _run(sim, 20.0)
+    obs = sim.last_obs
     print(f"\nbias {bias}: panel {obs.values['frequency']:.2f} Hz, trip transmitter "
           f"{sim.sensors.last_protection['frequency']:.2f} Hz")
     c = load_protection_table().by_id(spurious)

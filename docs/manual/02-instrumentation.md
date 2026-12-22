@@ -64,6 +64,12 @@ the Åström–Bell drum; the two-state drum has no steam below the surface, so 
 settings read the same. This manual describes the standard configuration.
 <!-- src: src/hotwell/plant.py::Plant.__init__; src/hotwell/data/baseline.yaml (sensors.drum_level_reads) -->
 
+**What reads `frequency`.** The panel, the FREQ_LO and FREQ_HI alarms and the
+operator. The governor and the speed protection (load shed, underfrequency
+trip, overspeed trip) have separate speed transmitters, with the same noise and
+resolution, that a fault on the panel instrument does not affect.
+<!-- src: src/hotwell/simulator.py::Simulator.step -->
+
 Two derived quantities are not instruments of their own. Shaft speed is
 read off `frequency` (2-pole, 60 Hz = 3600 rpm). Saturation temperatures
 follow from the pressures.

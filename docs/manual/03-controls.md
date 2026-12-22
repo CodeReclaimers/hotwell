@@ -4,7 +4,7 @@
 <!-- BEGIN GENERATED: loops -->
 | Loop | Measures | Moves | Setpoint | Tuning | Auto/manual |
 |---|---|---|---|---|---|
-| Governor | sensed frequency | throttle | load reference (operator) | pure droop R = 0.05 | always auto |
+| Governor | its own speed pickup | throttle | load reference (operator) | pure droop R = 0.05 | always auto |
 | Drum level, single-element | sensed drum level | feed reg valve | 0 m (NWL) | kp 3.0, ki 0.05 | `loop.drum_level.mode` |
 | Drum level, three-element (option) | drum level → flow trim; feed flow → valve | feed reg valve | 0 m; demand = steam flow + trim | trim kp 30.0, ki 0.075; flow kp 0.004, ki 0.02 | `loop.drum_level.mode` |
 | Drum pressure (boiler master) | sensed drum pressure | firing rate | 8.0 MPa | kp 1.80e-07, ki 3.0e-09 | `loop.drum_pressure.mode` |
@@ -13,9 +13,12 @@
 | Hotwell level (spill) | sensed hotwell level | spill valve (direct) | 0.3 m (above normal; closed in normal operation) | kp -26.0, ki -0.088 (reverse-acting: opens as the level rises), conditional anti-windup | `loop.hotwell_spill.mode` |
 <!-- END GENERATED: loops -->
 
-All loops act on **sensed** values, so a biased transmitter drives its loop to
-hold the *reading* at setpoint while the true value moves away. Every loop has
-an auto/manual switch. In manual, the operator's command goes straight to the
+All loops except the governor act on the **panel's** transmitters, so a biased
+transmitter drives its loop to hold the *reading* at setpoint while the true
+value moves away. The governor has its own speed pickup: a wrong `frequency`
+reading does not move the throttle, unless the operator trims the load
+reference to that reading. Every loop has an auto/manual switch, except the
+governor. In manual, the operator's command goes straight to the
 valve or firing demand and the controller tracks it, so returning to auto is
 bumpless. The hotwell makeup and spill loops, which normally sit shut, come
 back from manual with the valve shut and their opening points still at the

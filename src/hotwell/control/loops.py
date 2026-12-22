@@ -1,11 +1,12 @@
-"""The plant control loops (plan section 6, plus the hotwell loops), all on
-SENSED values.
+"""The plant control loops (plan section 6, plus the hotwell loops), on SENSED
+values; the governor on its own speed pickup.
 
 - Governor: pure droop (proportional only) — islanded frequency offset under
   load change is expected and correct. x_cmd = x_rated*(load_ref/P_rated -
   (1/R)*(f - f0)/f0); x_rated scales the per-unit power command onto the valve
   so that load_ref = P_rated at f = f0 gives exactly rated flow (throttle k_t
-  is calibrated at x_rated).
+  is calibrated at x_rated). f is the governor's own pickup, not the panel's
+  `frequency` instrument, so a fault on that instrument does not reach it.
 - Drum level -> feed valve command. Single-element PI by default; the M4
   three-element option (behind config flag) adds steam-flow feedforward with
   a feed-flow trim loop: flow demand = sensed steam flow + level-trim PI
@@ -77,14 +78,14 @@ class ControlSystem:
                 "hotwell_level": self.hotwell_level,
                 "hotwell_spill": self.hotwell_spill}[name]
 
-    def governor_cmd(self, f_sensed: float) -> float:
-        """Droop law -> throttle command [-] from sensed frequency [Hz]."""
+    def governor_cmd(self, f_pickup: float) -> float:
+        """Droop law -> throttle command [-] from the speed pickup [Hz]."""
         if self.governor_manual is not None:
             x = self.governor_manual
         else:
             g = self.gov
             x = g.x_rated * (self.load_ref / g.p_rated
-                             - (1.0 / g.droop) * (f_sensed - g.f0) / g.f0)
+                             - (1.0 / g.droop) * (f_pickup - g.f0) / g.f0)
         return 0.0 if x < 0.0 else (1.0 if x > 1.0 else x)
 
     def _fw_cmd(self, sensed: dict[str, float], dt: float) -> float:
@@ -102,11 +103,12 @@ class ControlSystem:
         self.drum_level.output = u  # display/telemetry consistency
         return u
 
-    def update(self, sensed: dict[str, float], dt: float) -> Commands:
-        """One 20 Hz controller pass using the previous step's sensed values."""
+    def update(self, sensed: dict[str, float], f_pickup: float, dt: float) -> Commands:
+        """One 20 Hz controller pass using the previous step's sensed values and
+        the governor's speed pickup [Hz]."""
         return Commands(
             fw_cmd=self._fw_cmd(sensed, dt),
-            throttle_cmd=self.governor_cmd(sensed["frequency"]),
+            throttle_cmd=self.governor_cmd(f_pickup),
             firing_cmd=self.drum_pressure.update(sensed["drum_pressure"], dt),
             lcv_x=self.da_level.update(sensed["da_level"], dt),
             mu_x=self.hotwell_level.update(sensed["hotwell_level"], dt),

@@ -399,17 +399,17 @@ Recorded 2026-11-29 (0.4.1), not pursued:
   without the key reads froth (Alan confirmed, 2026-12-22; documented in README,
   manual 02 and `baseline.yaml`). Figures elsewhere in this file for astrom_bell
   level transients and trips predate this.
-- **Speed protection has its own transmitter** (Alan, 2026-12-22; review item
-  V11): UF_SHED, UF_TRIP and OVERSPEED are on `channel: protection`. Only runs
-  with a `frequency` instrument fault change. `scripts/speed_protection.py`
-  compares the wirings: stuck instrument and loss of the non-vital load at 60 MW
-  gave 121 Hz with no trip, now OVERSPEED at 66.06 Hz.
-  - Still shared: the governor, FREQ_LO / FREQ_HI and the operator's NOP-03 trim
-    read the panel instrument, so its fault still disturbs the plant, and now
-    ends in a trip where it was silent. A drift of -0.02 Hz/s holds 65.9 Hz
-    indefinitely, just under the trip: the reading is at its 50 Hz range end and
-    the throttle is wide open. A governor with its own pickup removes all of
-    this (`governor` rows of the script); not done, Alan's decision.
+- **Governor and speed protection have their own speed transmitters** (Alan,
+  2026-12-22; review item V11). UF_SHED, UF_TRIP and OVERSPEED are on `channel:
+  protection`; the governor reads the same fault-free value
+  (`ControlSystem.update(sensed, f_pickup, dt)`). Only runs with a `frequency`
+  instrument fault change. `scripts/speed_protection.py` compares the wirings:
+  stuck instrument and loss of the non-vital load at 60 MW gave 121 Hz with no
+  trip; now the rotor behaves as with a healthy instrument.
+  - A `frequency` instrument fault now reaches the plant only through the
+    operator (NOP-03 trims to the reading). For the benchmark that makes it a
+    milder fault than before.
+  - Governor pickup and trip transmitter share one value and cannot fail.
   - There is no envelope limit on rotor speed.
 - **Other trips still read the panel instrument**, so one transmitter fault can
   blind them or cause a spurious trip: the four NPSH trips and COND_P_HIHI. The `channel` mechanism covers them with a YAML change

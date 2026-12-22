@@ -174,7 +174,7 @@ def block_actions() -> str:
 def block_loops() -> str:
     c = load_config()["control"]
     rows = [
-        ["Governor", "sensed frequency", "throttle", "load reference (operator)",
+        ["Governor", "its own speed pickup", "throttle", "load reference (operator)",
          f"pure droop R = {c['governor']['droop']}", "always auto"],
         ["Drum level, single-element", "sensed drum level", "feed reg valve", "0 m (NWL)",
          f"kp {c['drum_level']['kp']}, ki {c['drum_level']['ki']}",

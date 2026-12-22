@@ -203,7 +203,6 @@ Underfrequency trip: the turbine has tripped.
 **Probable causes**
 
 - Frequency stayed below the underfrequency trip point after load shedding.
-- Frequency transmitter reading high, so the governor holds the throttle too far closed.
 
 **Actions**
 
@@ -220,7 +219,6 @@ Turbine overspeed trip.
 **Probable causes**
 
 - Large load rejection (including an underfrequency load shed) faster than the throttle could close.
-- Frequency transmitter reading low or not moving, so the governor holds the throttle too far open.
 
 **Actions**
 

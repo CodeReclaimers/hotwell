@@ -5,7 +5,8 @@ Pipeline per instrument (0.4.0, plan M3), in this order:
     truth -> lag (fault) -> + bias / drift (fault) -> + noise
           -> stuck override (fault) -> clamp to range -> quantize
 
-Controllers and protection consume these sensed values, never truth.
+Controllers and protection consume these sensed values, never truth, except
+where they have a transmitter of their own ("Protection transmitters" below).
 At most one fault per instrument (a new sensor_fault event replaces the old).
 Fault kinds (`SENSOR_FAULT_KINDS`):
   'stuck'           holds the previous step's sensed value
@@ -35,6 +36,7 @@ Protection transmitters (0.4.1): for the instruments named in `protected`,
 transmitter on the same process point reads: the same pipeline and the same
 noise draw, without any instrument fault. It draws nothing extra (I2 holds),
 and it equals the sensed value whenever no fault is active on the instrument.
+`frequency` is always among them: the governor's speed pickup reads it too.
 
 The instrument list below is the observation contract for the later panel
 and agent phases; keep it boring and explicit.
