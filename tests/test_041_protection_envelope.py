@@ -68,7 +68,8 @@ def test_level_fault_on_control_transmitter_no_longer_blinds_hihi(kind):
     _steps(sim, 1800, stop=lambda s: s.disc.turbine_trip)
     fo = [c for _, c in sim.engine.first_out]
     print(f"\n{kind}: t={sim.t:.1f} s first_out {fo}; true level "
-          f"{sim.last_aux.drum_level:.3f} m, sensed {sim.last_obs.values['drum_level']:.3f} m, "
+          f"{sim.last_aux.drum_level_froth:.3f} m, "
+          f"sensed {sim.last_obs.values['drum_level']:.3f} m, "
           f"protection {sim.sensors.last_protection['drum_level']:.3f} m, "
           f"rejected {[r.reason for r in sim.rejected]}")
     assert not sim.rejected

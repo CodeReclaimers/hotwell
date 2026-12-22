@@ -21,8 +21,12 @@ from hotwell.state import StateRegistry
 class DrumOutputs:
     """Algebraic outputs of the drum closure at one state evaluation."""
 
-    p: float        # drum pressure [Pa]
-    level: float    # drum level relative to NWL [m]
+    p: float              # drum pressure [Pa]
+    level_froth: float    # mixture (froth) level, water + steam below the surface,
+                          # relative to NWL [m]: the physical water surface
+    level_collapsed: float  # water alone below the surface, relative to NWL [m], zero
+                            # where the froth level is zero at the design point: what a
+                            # pressure-difference transmitter reads
     h_steam: float  # saturated steam enthalpy h_g(p) [J/kg]
 
 
@@ -155,7 +159,9 @@ class TwoStateDrum(DrumBoiler):
         p, x = self.solve_closure(m, u)
         v_liq = m * (1.0 - x) * sp.v_f(p)
         level = (v_liq - self.p.v_liq_nwl) / self.p.a_waterplane
-        return DrumOutputs(p=p, level=level, h_steam=sp.h_g(p))
+        # no steam below the surface in this model: froth and collapsed coincide
+        return DrumOutputs(p=p, level_froth=level, level_collapsed=level,
+                           h_steam=sp.h_g(p))
 
     def derivatives(self, y: list[float], ydot: list[float], out: DrumOutputs,
                     q_fire: float, m_fw: float, h_fw: float, m_s: float,
@@ -404,7 +410,11 @@ class AstromBellDrum(DrumBoiler):
         _, av, _, _ = self._void(y[self.i_ar], rw, rs, drw, drs)
         vwd = y[self.i_vwt] - self.vdc - (1.0 - av) * self.vr
         level = (vwd + y[self.i_vsd] - self.ref_below) / self.ad
-        return DrumOutputs(p=p, level=level, h_steam=sp.h_g(p))
+        # collapsed: V_sd replaced by its design value, so it equals the froth
+        # level at the design point (the transmitter's calibration point)
+        collapsed = (vwd + self.vsd_nom - self.ref_below) / self.ad
+        return DrumOutputs(p=p, level_froth=level, level_collapsed=collapsed,
+                           h_steam=sp.h_g(p))
 
     def derivatives(self, y: list[float], ydot: list[float], out: DrumOutputs,
                     q_fire: float, m_fw: float, h_fw: float, m_s: float,

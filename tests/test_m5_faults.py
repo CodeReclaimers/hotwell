@@ -143,14 +143,14 @@ def test_actuator_stuck_freezes_position_while_controller_output_diverges():
         sim.step()
         assert _x(sim, "fw_valve") == x_frozen
         gap = max(gap, abs(sim.control.drum_level.output - x_frozen))
-    lvl_stuck = sim.last_aux.drum_level
+    lvl_stuck = sim.last_aux.drum_level_froth
     _run(sim, 400.0)
     print(f"\nFRV frozen at {x_frozen:.4f} for 190 s; controller output gap up to {gap:.3f}; "
           f"true level at release {lvl_stuck * 1e3:+.1f} mm; after release FRV "
-          f"{_x(sim, 'fw_valve'):.4f}, level {sim.last_aux.drum_level * 1e3:+.1f} mm")
+          f"{_x(sim, 'fw_valve'):.4f}, level {sim.last_aux.drum_level_froth * 1e3:+.1f} mm")
     assert gap > 0.02
     assert _x(sim, "fw_valve") != x_frozen      # t_end released it
-    assert abs(sim.last_aux.drum_level) < abs(lvl_stuck)
+    assert abs(sim.last_aux.drum_level_froth) < abs(lvl_stuck)
 
 
 def test_stuck_da_lcv_holds_command_and_sensed_position():

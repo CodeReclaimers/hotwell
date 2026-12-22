@@ -33,7 +33,7 @@ def main() -> None:
     print(f"drum pressure:      {aux.p_drum / 1e6:8.4f} MPa")
     print(f"chest pressure:     {y[reg.index('chest.p')] / 1e6:8.4f} MPa")
     print(f"condenser pressure: {aux.p_cond / 1e3:8.3f} kPa")
-    print(f"drum level:         {aux.drum_level * 1e3:8.2f} mm")
+    print(f"drum level:         {aux.drum_level_froth * 1e3:8.2f} mm")
     print(f"hotwell level rel:  {aux.hw_level_rel * 1e3:8.2f} mm")
     print(f"DA level rel:       {aux.da_level_rel * 1e3:8.2f} mm")
     print()

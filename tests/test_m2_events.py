@@ -41,7 +41,7 @@ def test_t10_level_bias_drives_underfeed():
     true_levels = []
     for _ in range(int(120 / sim.dt)):
         sim.step()
-        true_levels.append(sim.last_aux.drum_level)
+        true_levels.append(sim.last_aux.drum_level_froth)
     print(f"true drum level after 120 s with +50 mm sensed bias: "
           f"{true_levels[-1] * 1e3:.1f} mm (sensed "
           f"{sim.last_obs.values['drum_level'] * 1e3:.1f} mm)")
@@ -64,7 +64,7 @@ def test_t10_level_trips_read_the_protection_transmitter():
     print(f"MFT={sim.disc.mft} at t={sim.t:.2f}s, sensed level "
           f"{sim.last_obs.values['drum_level'] * 1e3:.1f} mm, protection transmitter "
           f"{sim.sensors.last_protection['drum_level'] * 1e3:.1f} mm, true "
-          f"{sim.last_aux.drum_level * 1e3:.1f} mm, alarms {alarms}, "
+          f"{sim.last_aux.drum_level_froth * 1e3:.1f} mm, alarms {alarms}, "
           f"first_out={sim.engine.first_out}")
     assert sim.last_obs.values["drum_level"] < -0.30
     assert not sim.disc.mft and sim.engine.first_out == []

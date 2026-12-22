@@ -15,12 +15,12 @@ def _swell_peak(model: str) -> float:
     cfg["drum"]["model"] = model
     sim = Simulator(cfg, seed=0)
     sim.initialize_steady_state(54.0)
-    level0 = sim.last_aux.drum_level
+    level0 = sim.last_aux.drum_level_froth
     sim.step({"governor.load_ref_mw": 60.0})
     peak = -1.0
     for _ in range(int(20.0 / sim.dt)):
         sim.step()
-        peak = max(peak, sim.last_aux.drum_level - level0)
+        peak = max(peak, sim.last_aux.drum_level_froth - level0)
     return peak
 
 

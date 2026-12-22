@@ -61,9 +61,9 @@ def _load_step_peak(three_element: bool) -> tuple[float, float]:
     peak = 0.0
     while sim.t < 600.0:
         sim.step()
-        peak = max(peak, abs(sim.last_aux.drum_level))
+        peak = max(peak, abs(sim.last_aux.drum_level_froth))
     assert sim.last_obs.alarms == []
-    return peak, abs(sim.last_aux.drum_level)
+    return peak, abs(sim.last_aux.drum_level_froth)
 
 
 def test_three_element_feedwater():

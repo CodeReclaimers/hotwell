@@ -643,7 +643,7 @@ class Simulator:
             k = 4 + n_slow
             r[k] = (aux.hw_level_rel - plant.condenser.p.hw_level_init) / 1e-3
             r[k + 1] = (aux.p_drum - p0) / 1e4
-            r[k + 2] = aux.drum_level / 1e-3
+            r[k + 2] = aux.drum_level_froth / 1e-3
             r[k + 3] = aux.da_level_rel / 1e-3
             r[k + 4] = (yy[i_omega] - omega0) / 1e-3
             r[k + 5] = (p_b - (load_w - aux.p_station_service)) / 1e3
@@ -712,11 +712,11 @@ class Simulator:
                 f"steady-state init not at equilibrium: scaled |ydot|_max = "
                 f"{resid_norm:.3e} (limit 1e-7)")
         _, aux = plant.deriv(self.y, cmds, disc)
-        self.control.drum_level.initialize(cmds.fw_cmd, aux.drum_level)
+        self.control.drum_level.initialize(cmds.fw_cmd, aux.drum_level_froth)
         if self.control.three_element:
             # trim output at equilibrium = feed - steam = pegging flow
             self.control.fw_trim.initialize(aux.m_fw - aux.m_throttle,
-                                            aux.drum_level)
+                                            aux.drum_level_froth)
             self.control.fw_flow.sp = aux.m_fw
             self.control.fw_flow.initialize(cmds.fw_cmd, aux.m_fw)
         self.control.drum_pressure.initialize(cmds.firing_cmd, aux.p_drum)

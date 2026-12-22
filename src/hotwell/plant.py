@@ -77,7 +77,8 @@ class Aux:
     """Algebraic quantities computed inside one derivative evaluation."""
 
     p_drum: float          # [Pa]
-    drum_level: float      # [m] rel NWL
+    drum_level_froth: float      # [m] rel NWL, physical surface (DrumOutputs)
+    drum_level_collapsed: float  # [m] rel NWL, water alone (DrumOutputs)
     h_g_drum: float        # [J/kg]
     m_throttle: float      # [kg/s]
     m_exhaust: float       # [kg/s]
@@ -390,7 +391,8 @@ class Plant:
             return np.asarray(ydot), None
         h_exh = h_g - w_t
         aux = Aux(
-            p_drum=p_drum, drum_level=drum_out.level, h_g_drum=h_g,
+            p_drum=p_drum, drum_level_froth=drum_out.level_froth,
+            drum_level_collapsed=drum_out.level_collapsed, h_g_drum=h_g,
             m_throttle=m_thr, m_exhaust=m_exh, m_relief=m_relief,
             m_peg=m_peg, m_cond=m_cond, m_fw=m_fw, q_fire=q_fire,
             p_mech=self.turbine.p_mech(yl, w_t), p_elec=p_e,
@@ -474,7 +476,7 @@ class Plant:
         rc, rf = aux.cond_flow, aux.feed_flow
         return {
             "drum_pressure": aux.p_drum,
-            "drum_level": aux.drum_level,
+            "drum_level": aux.drum_level_froth,
             "steam_flow": aux.m_throttle,
             "feed_flow": aux.m_fw,
             "condensate_flow": aux.m_cond,

@@ -51,7 +51,7 @@ def ringdown(drum: str = "astrom_bell", trim: dict | None = None,
         k += 1
         if k % 20 == 0:
             tt.append(sim.t)
-            lv.append(sim.last_aux.drum_level)
+            lv.append(sim.last_aux.drum_level_froth)
             trim_out.append(sim.control.fw_trim.output)
     tt, lv, trim_out = map(np.array, (tt, lv, trim_out))
     post = tt > 400.0

@@ -46,7 +46,7 @@ def test_turbine_trip_trips_the_furnace(fidelity, mw):
         if sim.step().envelope_exit is not None:
             break
         a = sim.last_aux
-        p_max, l_min = max(p_max, a.p_drum), min(l_min, a.drum_level)
+        p_max, l_min = max(p_max, a.p_drum), min(l_min, a.drum_level_froth)
         q_max = max(q_max, a.q_fire)
         lifted = lifted or sim.disc.safety_open
     print(f"\n{fidelity} {mw:.0f} MW: firing before {q0 / 1e6:.1f} MW; at the trip step mft "

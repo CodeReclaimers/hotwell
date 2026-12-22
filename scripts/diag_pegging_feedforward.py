@@ -57,7 +57,7 @@ def main() -> None:
         obs = orig_init(self, load_mw)
         state["peg0"] = self.last_aux.m_peg
         if mode != "none":
-            self.control.fw_trim.initialize(0.0, self.last_aux.drum_level)
+            self.control.fw_trim.initialize(0.0, self.last_aux.drum_level_froth)
         return obs
 
     if mode != "none":

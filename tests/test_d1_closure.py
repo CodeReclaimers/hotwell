@@ -275,8 +275,8 @@ def test_bubbles_survive_a_load_rejection(mw, tmp_path):
         v = float(sim.y[d.i_vsd])
         if v < vmin[0]:
             vmin = (v, sim.t)
-        if sim.last_aux.drum_level < lmin[0]:
-            lmin = (sim.last_aux.drum_level, sim.t)
+        if sim.last_aux.drum_level_froth < lmin[0]:
+            lmin = (sim.last_aux.drum_level_froth, sim.t)
         band_steps += v < d.vsd_band
     print(f"AB 3E {mw:.0f} MW non-vital load shed: min V_sd {vmin[0]:.3f} m3 at {vmin[1]:.2f} s "
           f"(band {d.vsd_band:.3f} m3, steps inside it {band_steps}); lowest level "
