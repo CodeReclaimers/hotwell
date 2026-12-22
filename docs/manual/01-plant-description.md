@@ -33,10 +33,13 @@ also a master fuel trip, and the plant is shut down.
 is held by the boiler master (drum pressure loop moving the firing rate).
 Drum level depends on the water inventory *and*, under the Åström–Bell
 model, on the steam volume below the water surface. A sudden rise in steam
-demand makes level **swell** before it falls, and a reduction in cold
-feedwater makes level **rise**, because less condensation of steam bubbles
-leaves more steam under the surface. Operators should expect level to move
-the "wrong way" for the first minute or two after a demand or feed change on
+demand makes level **swell** before it falls, and a sudden drop in demand makes
+it **shrink**. A reduction in cold feedwater makes the water surface **rise**,
+because less condensation of steam bubbles leaves more steam under it. The
+level transmitters read the water alone (chapter 02), so they show less than
+the surface does: a smaller swell or shrink after a demand change, and on loss
+of feed a level that falls at once. Operators should expect the indicated level
+to move the "wrong way" for the first minute or two after a demand change on
 that model.
 <!-- src: src/hotwell/components/drum.py::AstromBellDrum.derivatives -->
 

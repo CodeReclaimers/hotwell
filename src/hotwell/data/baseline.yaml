@@ -175,6 +175,12 @@ sensors:
   #     drum_level: {sigma: 0.002, tau: 0.0}
   #     feed_flow:  {sigma: 0.3,   tau: 2.0}
   noise: {}
+  # 2026-12-22 (Alan): what the drum-level transmitters (indication, the level
+  # loop's PV and the protection channel) measure. collapsed: water alone below
+  # the surface, as a pressure-difference transmitter reads, calibrated to equal
+  # the froth level at the design point. froth: water plus the steam below the
+  # surface (the physical surface; what every transmitter read before).
+  drum_level_reads: collapsed
 
 makeup:
   # 0.4.0 M5b: condensate storage tank (CST) -> makeup valve -> condenser.

@@ -126,6 +126,10 @@ class Plant:
 
     def __init__(self, cfg: dict) -> None:
         self.cfg = cfg
+        reads = cfg.get("sensors", {}).get("drum_level_reads", "froth")
+        if reads not in ("collapsed", "froth"):
+            raise ValueError(f"sensors.drum_level_reads: {reads!r}; use collapsed or froth")
+        self.drum_level_reads = reads
         reg = StateRegistry()
         self.registry = reg
 
@@ -468,6 +472,12 @@ class Plant:
             return f"condenser pressure outside the property fits ({aux.p_cond:.4g} Pa)"
         return None
 
+    def drum_level_measured(self, aux: Aux) -> float:
+        """True value of what the drum-level transmitters measure
+        (`sensors.drum_level_reads`) [m rel NWL]."""
+        return (aux.drum_level_collapsed if self.drum_level_reads == "collapsed"
+                else aux.drum_level_froth)
+
     def truth(self, t: float, y, aux: Aux, disc: Discrete) -> dict[str, float]:
         """Assemble the truth value for every instrument in the observation spec."""
         yl = y.tolist() if isinstance(y, np.ndarray) else list(y)
@@ -476,7 +486,7 @@ class Plant:
         rc, rf = aux.cond_flow, aux.feed_flow
         return {
             "drum_pressure": aux.p_drum,
-            "drum_level": aux.drum_level_froth,
+            "drum_level": self.drum_level_measured(aux),
             "steam_flow": aux.m_throttle,
             "feed_flow": aux.m_fw,
             "condensate_flow": aux.m_cond,

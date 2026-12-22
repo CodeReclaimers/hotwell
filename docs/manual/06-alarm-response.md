@@ -57,13 +57,12 @@ Drum level reading is above the high alarm point.
 
 - Overfeeding: FRV stuck open or level loop in manual with too high a command.
 - Swell after a steam-demand increase on the Åström–Bell drum.
-- Loss of cold feed on the Åström–Bell drum (level rises first, then falls).
 - Drum level transmitter reading high.
 
 **Actions**
 
 1. Check feed flow against steam flow and the FRV position against its controller output.
-2. If a feed pump has just been lost, expect the level to turn and fall; prepare AOP-02.
+2. If a feed pump has just been lost, the high reading is not caused by that: the indicated level falls at once. Prepare AOP-02 and check the transmitter (AOP-04).
 3. If the FRV is not following its controller, take the level loop to manual (AOP-05).
 
 ## DRUM_LVL_HIHI

@@ -384,12 +384,18 @@ Recorded 2026-11-29 (0.4.1), not pursued:
     transmitter stuck, non-vital load lost, bus alive. With normal feed the valve
     holds about 8.6 MPa at 36, 60 and 66 MW (two_state). Once the feed pumps trip
     on low suction the drum reaches 10.3 MPa (60 MW) or 10.5 MPa (66 MW) before
-    LOLO. In astrom_bell feed drops to about a third of its initial value and the
-    pressure creeps to 8.8 or 9.1 MPa. At 36 MW the valve holds in both models.
+    LOLO. In astrom_bell feed follows the reduced turbine steam flow
+    (the steam meter does not see the relief flow) and the pressure creeps to 8.7 or 8.9 MPa. At 36 MW the valve holds in both models.
     `test_041` uses 36 MW.
   - Decision (Alan, 2026-12-22): leave as a recorded limitation. For reference,
     boiling off maximum firing (249 MW) with no feed is about 178 kg/s at
     8.6 MPa, roughly twice what the valve passes.
+- **Drum-level transmitters read the collapsed level** (Alan, 2026-12-22;
+  `sensors.drum_level_reads: collapsed`, `froth` restores the earlier behaviour).
+  Known simplifications: the reading is the water volume over the drum area, with
+  no correction for density away from 8 MPa and no steam-column weight. A config
+  without the key reads froth. Figures elsewhere in this file for astrom_bell
+  level transients and trips predate this.
 - **Other trips still read the panel instrument**, so one transmitter fault can
   blind them or cause a spurious trip: OVERSPEED and UF_TRIP (`frequency`;
   overspeed protection is normally mechanical or independent), the four NPSH

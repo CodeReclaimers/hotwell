@@ -9,7 +9,9 @@ textbook plant behaviour should know where this plant departs from it.
   and no subcooling.
   <!-- src: src/hotwell/components/deaerator.py::Deaerator -->
 - **No carryover or steam-quality effects** of high drum level. A very high
-  level matters only through the high-level alarm and trip.
+  level matters only through the high-level alarm and trip, which read the
+  collapsed level; a swelling froth surface above the transmitter's reading
+  has no effect of its own.
 - **No post-trip heat loss.** After a full trip the isolated drum stays near
   operating pressure.
 - **Turbine expansion starts from the drum state.** There is no throttling

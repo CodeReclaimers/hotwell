@@ -79,6 +79,13 @@ solve_path_flow now stops when the Newton correction is below its tolerance
 instead of bisecting to the same root again, which moves the flow by less than
 that tolerance (1e-13 of full scale). Step counts and all six OBSERVATION
 goldens are unchanged.
+
+Collapsed-level transmitter (2026-12-22): the three astrom_bell_3e entries
+RE-PINNED, deliberately (cp1_trip_unrecovered 8923 -> 8356 steps): the drum-level
+transmitters read the collapsed level (`sensors.drum_level_reads`), so after the
+feed pump trips on suction the low-low trip fires at 417.80 s instead of 446.15 s.
+The two-state drum has no steam below the surface (froth = collapsed), and its
+three entries are unchanged.
 """
 import pytest
 
@@ -107,17 +114,17 @@ GOLDEN = {
         "4e89282eb6fbc3f9da804a7061932bc9f655601b210c36fe91e3f122880cedb1",
         "4ddcb25030bb51d2ded5b0367279acb90c491a4ba7c01a87bd99f2bd724f4bc6"),
     ("astrom_bell_3e", "cp1_trip_unrecovered"): (
-        8923,
-        "e25112e8cf9b9d5ef607acf8c9ea7f7c90dde32c55bd8a9618e5ba75f91a37d8",
-        "673aad75019acd9461f4ea47c75fe5e1658fcaf04950ec0c9a536b76dd1317cb"),
+        8356,
+        "e1b2f855b44e26b703b2a950a621b1c45bbd5b7d73bb662eba240881262728cb",
+        "fb512d0e692b5b8958bd24724639db744fed4c7bd125d2b08019dce2d2578c1b"),
     ("astrom_bell_3e", "cp1_trip_recovered"): (
         18000,
-        "1e7e06e3f8d59b0c813f00dbb1b52423f04810f3d157e7b52c0ec90a96885f3f",
-        "91d6b84809b160ad9c5cf5d8daf63b27f5aee604d2f7cef96da5284ec0e6faad"),
+        "bff81762df8ea7a333ff142219e542398554edb465dcd8591af08bf6826c3a45",
+        "8585d93c3a964064b15a05f9db4b64e5fcd0a9b0622f6578866b7fd374a6dbc1"),
     ("astrom_bell_3e", "load_step"): (
         18000,
-        "a065dab706f76b579d19f53d9010d24a1b3c4abf24637cb7347796dcc7af9ba9",
-        "f3d5f741179444e3a31bfaa1a1ce5b266986861e98bbc5499736952f06ee513c"),
+        "19e7e707cb9abf51064b629152780078799609f4dd47857c755cd6ff7c128e82",
+        "886bf70638bb79e6db451a3f498f05951f3082e60bd7d8fda3360ac9aa2cebe3"),
 }
 
 

@@ -40,6 +40,16 @@ may be beyond it.
 | `spill_valve_pos` | spill valve position | - | 0 … 1 | 0.005 | 0 … 100 % |
 <!-- END GENERATED: instruments -->
 
+**What `drum_level` measures.** The drum-level transmitters (the instrument,
+the level loop's input and the trip transmitter) read the **collapsed** level:
+the water alone, as a pressure-difference transmitter does, calibrated to read
+zero at normal water level at the design point. The physical surface (the
+froth level, water plus the steam bubbles below it) is not instrumented. In
+steady operation the two agree at every load; in transients they differ, the
+froth level swelling more. (The configuration setting sensors.drum_level_reads = froth
+restores the earlier froth-reading transmitter.)
+<!-- src: src/hotwell/plant.py::Plant.drum_level_measured -->
+
 Two derived quantities are not instruments of their own. Shaft speed is
 read off `frequency` (2-pole, 60 Hz = 3600 rpm). Saturation temperatures
 follow from the pressures.

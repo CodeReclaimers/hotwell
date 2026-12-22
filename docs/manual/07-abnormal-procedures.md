@@ -12,12 +12,12 @@ falling, hotwell level rising, feed pump NPSH margin falling.
 **Why it matters:** the DA's stored water is all that keeps the feed pump
 supplied. With no condensate flow at rated load, the running feed pump trips
 on low suction margin after about a minute and a half (about 93 s on the
-two-state drum, 78 s on the Åström–Bell drum), and loss of feed follows.
+two-state drum, 79 s on the Åström–Bell drum), and loss of feed follows.
 <!-- src: scripts/run_scenario.py::main (cp1_trip_unrecovered --events, both fidelities) -->
 At part load the deaerator lasts longer but still empties: at 36 MW the feed
 pump trips about 2.3 to 2.7 minutes after the condensate pump (162 s on the
-two-state drum, 139 s on the Åström–Bell drum), and at 45 MW after about 2
-minutes (130 s and 113 s).
+two-state drum, 144 s on the Åström–Bell drum), and at 45 MW after about 2
+minutes (130 s and 116 s).
 <!-- src: tests/test_vessel_bounds.py::test_part_load_cp_trip_ends_when_the_deaerator_is_empty -->
 
 1. Start the standby condensate pump (`cp1.start` / `cp2.start`) at once. Starting
@@ -33,7 +33,7 @@ minutes (130 s and 113 s).
 ## AOP-02 Loss of feedwater
 
 **Symptoms:** a feed pump trip lamp, `feed_flow` falling to zero, drum level
-moving (on the Åström–Bell drum it may **rise first**), drum pressure rising,
+falling at once, drum pressure rising,
 possibly the safety valve.
 
 1. Start the standby feed pump (`fp1.start` / `fp2.start`) at once and confirm flow.
