@@ -19,6 +19,10 @@ textbook plant behaviour should know where this plant departs from it.
   sensitivity of output to condenser pressure is the ideal isentropic value
   (higher than large-unit rules of thumb).
   <!-- src: src/hotwell/components/turbine.py::Turbine.specific_work -->
+- **The governor uses the panel's frequency transmitter.** A real governor has
+  its own speed pickups. Here a failed panel transmitter also misleads the
+  governor, and the separate speed protection then has to act.
+  <!-- src: src/hotwell/control/loops.py::ControlSystem.governor_cmd -->
 - **Pump speed is independent of bus frequency,** and motors draw no inrush
   current on starting.
 - **No cold start, no restart from a dead plant.** Scenarios end when the

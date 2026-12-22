@@ -7,7 +7,7 @@ Each condition below watches one signal, read as the **Reads** column says:
   used only by the trip. It has the same measurement noise and resolution,
   but a fault on the panel's instrument does not affect it. While that
   instrument is healthy the two read the same; when it fails, the trip still
-  acts on the real level;
+  acts on the real value;
 - *process (self-acting)*: the device acts on the process itself (the
   spring-loaded safety valve on drum pressure), not on any transmitter.
 
@@ -33,9 +33,9 @@ acknowledged (steady) after `alarm.ack`.
 | `DRUM_P_LO` | DRUM PRESS / LOW | `drum_pressure` < 7.2 MPa (< 1030 psig) | the instrument | 5 s | no | alarm only |
 | `FREQ_LO` | BUS FREQ / LOW | `frequency` < 59.5 Hz | the instrument | 2 s | no | alarm only |
 | `FREQ_HI` | BUS FREQ / HIGH | `frequency` > 60.5 Hz | the instrument | 2 s | no | alarm only |
-| `UF_SHED` | UNDERFREQ / LOAD SHED | `frequency` < 58.8 Hz | the instrument | 1 s | no | shed non-vital load |
-| `UF_TRIP` | UNDERFREQ / TURB TRIP | `frequency` < 57 Hz | the instrument | 2 s | yes | turbine trip |
-| `OVERSPEED` | TURBINE / OVERSPEED | `frequency` > 66 Hz | the instrument | 0 s | yes | turbine trip |
+| `UF_SHED` | UNDERFREQ / LOAD SHED | `frequency` < 58.8 Hz | trip transmitter | 1 s | no | shed non-vital load |
+| `UF_TRIP` | UNDERFREQ / TURB TRIP | `frequency` < 57 Hz | trip transmitter | 2 s | yes | turbine trip |
+| `OVERSPEED` | TURBINE / OVERSPEED | `frequency` > 66 Hz | trip transmitter | 0 s | yes | turbine trip |
 | `FP1_SUCTION` | FP-1 SUCTION / LOW NPSH | `fp1_npsh_margin` < 0.5 m (< 1.6 ft) | the instrument | 5 s | yes | trip FP-1 |
 | `FP2_SUCTION` | FP-2 SUCTION / LOW NPSH | `fp2_npsh_margin` < 0.5 m (< 1.6 ft) | the instrument | 5 s | yes | trip FP-2 |
 | `CP1_SUCTION` | CP-1 SUCTION / LOW NPSH | `cp1_npsh_margin` < 0.25 m (< 0.8 ft) | the instrument | 5 s | yes | trip CP-1 |

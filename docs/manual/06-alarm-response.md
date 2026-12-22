@@ -178,7 +178,7 @@ Bus frequency is above the high alarm point.
 ## UF_SHED
 
 <!-- BEGIN GENERATED: arp_UF_SHED -->
-**Window:** UNDERFREQ / LOAD SHED · **Condition:** `frequency` < 58.8 Hz for 1 s · **Reads:** the instrument · **Latching:** no · **Automatic action:** shed non-vital load
+**Window:** UNDERFREQ / LOAD SHED · **Condition:** `frequency` < 58.8 Hz for 1 s · **Reads:** trip transmitter · **Latching:** no · **Automatic action:** shed non-vital load
 <!-- END GENERATED: arp_UF_SHED -->
 
 Underfrequency: the non-vital load block has been shed automatically.
@@ -195,7 +195,7 @@ Underfrequency: the non-vital load block has been shed automatically.
 ## UF_TRIP
 
 <!-- BEGIN GENERATED: arp_UF_TRIP -->
-**Window:** UNDERFREQ / TURB TRIP · **Condition:** `frequency` < 57 Hz for 2 s · **Reads:** the instrument · **Latching:** yes · **Automatic action:** turbine trip
+**Window:** UNDERFREQ / TURB TRIP · **Condition:** `frequency` < 57 Hz for 2 s · **Reads:** trip transmitter · **Latching:** yes · **Automatic action:** turbine trip
 <!-- END GENERATED: arp_UF_TRIP -->
 
 Underfrequency trip: the turbine has tripped.
@@ -203,6 +203,7 @@ Underfrequency trip: the turbine has tripped.
 **Probable causes**
 
 - Frequency stayed below the underfrequency trip point after load shedding.
+- Frequency transmitter reading high, so the governor holds the throttle too far closed.
 
 **Actions**
 
@@ -211,7 +212,7 @@ Underfrequency trip: the turbine has tripped.
 ## OVERSPEED
 
 <!-- BEGIN GENERATED: arp_OVERSPEED -->
-**Window:** TURBINE / OVERSPEED · **Condition:** `frequency` > 66 Hz for 0 s · **Reads:** the instrument · **Latching:** yes · **Automatic action:** turbine trip
+**Window:** TURBINE / OVERSPEED · **Condition:** `frequency` > 66 Hz for 0 s · **Reads:** trip transmitter · **Latching:** yes · **Automatic action:** turbine trip
 <!-- END GENERATED: arp_OVERSPEED -->
 
 Turbine overspeed trip.
@@ -219,6 +220,7 @@ Turbine overspeed trip.
 **Probable causes**
 
 - Large load rejection (including an underfrequency load shed) faster than the throttle could close.
+- Frequency transmitter reading low or not moving, so the governor holds the throttle too far open.
 
 **Actions**
 

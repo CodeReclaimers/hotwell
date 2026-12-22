@@ -18,7 +18,9 @@
 #          sensed while no instrument fault is active on the signal);
 #        process — the process value, for self-actuated devices.
 #        So a stuck control transmitter can no longer blind the drum-level
-#        trips or hold the safety valve shut (0.4.1, see CHANGELOG).
+#        trips or hold the safety valve shut (0.4.1, see CHANGELOG), nor the
+#        speed protection: UF_SHED, UF_TRIP, OVERSPEED (2026-12-22). The
+#        governor and FREQ_LO / FREQ_HI read the instrument.
 # CP/FP overload trips are scenario-injected events, not table conditions.
 #
 # NOTE (0.2.0): the operator manual trips (`trips.manual_mft`,
@@ -50,11 +52,14 @@ conditions:
   - {id: FREQ_HI,       signal: frequency, op: gt, setpoint: 60.5, delay: 2.0,
      latching: false, actions: [alarm], label: ["BUS FREQ", "HIGH"]}
   - {id: UF_SHED,       signal: frequency, op: lt, setpoint: 58.8, delay: 1.0,
-     latching: false, actions: [shed_nonvital], label: ["UNDERFREQ", "LOAD SHED"]}
+     latching: false, actions: [shed_nonvital], label: ["UNDERFREQ", "LOAD SHED"],
+     channel: protection}
   - {id: UF_TRIP,       signal: frequency, op: lt, setpoint: 57.0, delay: 2.0,
-     latching: true,  actions: [turbine_trip], label: ["UNDERFREQ", "TURB TRIP"]}
+     latching: true,  actions: [turbine_trip], label: ["UNDERFREQ", "TURB TRIP"],
+     channel: protection}
   - {id: OVERSPEED,     signal: frequency, op: gt, setpoint: 66.0, delay: 0.0,
-     latching: true,  actions: [turbine_trip], label: ["TURBINE", "OVERSPEED"]}
+     latching: true,  actions: [turbine_trip], label: ["TURBINE", "OVERSPEED"],
+     channel: protection}
   - {id: FP1_SUCTION,   signal: fp1_npsh_margin, op: lt, setpoint: 0.5, delay: 5.0,
      latching: true,  actions: [trip_pump], target: fp1,
      label: ["FP-1 SUCTION", "LOW NPSH"]}

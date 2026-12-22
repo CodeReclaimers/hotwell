@@ -106,6 +106,13 @@ shed or a trip.
    generation shortfall (low drum pressure, low vacuum, throttle).
 3. After any load shed or rejection: lower the load reference at once to keep
    the turbine clear of the overspeed trip.
+4. The governor and the FREQ alarms use the panel frequency reading; the load
+   shed, the underfrequency trip and the overspeed trip read a separate trip
+   transmitter. If one of those acts while the panel reads normal, or the
+   reading does not move at all after a load change, suspect the panel
+   transmitter. The governor is then holding the wrong speed: do not trim the
+   load reference to that reading. Compare the electrical output with the
+   expected load instead.
 
 ## AOP-07 Safety valve lift
 

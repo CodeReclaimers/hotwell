@@ -35,7 +35,7 @@ def test_protection_transmitter_is_the_sensed_value_without_a_fault():
     sensed value on every step (same pipeline, same noise draw), so runs without
     a drum-level fault are bit-identical to 0.4.0 (golden hashes)."""
     sim = _sim(noise={"drum_level": {"sigma": 0.003, "tau": 2.0}})
-    assert sim.sensors.protected == frozenset({"drum_level"})
+    assert sim.sensors.protected == frozenset({"drum_level", "frequency"})
     diffs = 0
     vals = []
     for _ in range(2000):
