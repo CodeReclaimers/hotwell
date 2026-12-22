@@ -116,8 +116,9 @@ def test_safety_valve_lifts_on_process_pressure_with_a_stuck_transmitter(tmp_pat
     """With the valve on the process pressure it lifts although the transmitter
     is frozen at 8 MPa, and holds the drum at its 8.6 MPa setpoint; the control
     (0.4.0 routing, valve on the sensed value) never lifts and the pressure runs
-    past the setpoint until the run ends. 36 MW because the valve can carry the
-    steam there; from 60 MW it lifts but the pressure still climbs."""
+    past the setpoint until the run ends. 36 MW because the valve holds there in
+    both models; from 60 MW the pressure climbs with the valve open once feed is
+    reduced (astrom_bell) or lost (two_state)."""
     lift = 8.6e6
     sim, p_max, opened = _overpressure(model)
     sim0, p_max0, opened0 = _overpressure(model, protection_path=_table_040(tmp_path))
