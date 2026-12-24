@@ -1,5 +1,97 @@
 # Changelog
 
+## 0.5.0 — 2026-12-24
+
+**Upgrade notes (read first).**
+
+- **Physics change: every 0.4.1 trajectory, hash and session log stops
+  reproducing**, in both drum models. All six golden runs are re-pinned.
+- **A configuration file written for 0.4.1 is refused.** Start again from this
+  version's `baseline.yaml`.
+  - `drum.astrom_bell.t_d` and `vsd_nom` are gone; `vsd0` replaces them.
+  - The hotwell and deaerator need new keys (tank tops, overflow, suction pipes,
+    `condenser.hw_level_init`), and there are new sections `spill` and
+    `control.hotwell_spill`.
+  - `sensors.drum_level_reads` is not refused when missing: the plant then reads
+    `froth`, the old behaviour. Set `collapsed` for the standard one.
+- **Contract growth:** `OBSERVATION_SPEC` 26 → 28 instruments (`spill_flow`,
+  `spill_valve_pos`, appended); actions `loop.hotwell_spill.mode` and
+  `spill_valve.manual_cmd`. The protection table still has 22 conditions.
+- **Instruments, actions, alarms and procedures now depend on the configuration**
+  when optional equipment is on. `hotwell.sensors.observation_spec(cfg)` gives a
+  plant's instruments; the constants stay the list of the standard plant.
+- **A `frequency` instrument fault no longer reaches the governor or the speed
+  trips**, so it is a milder fault than in 0.4.1.
+- **Time is the step count times dt**, not a running sum. Recordings are matched to
+  the step.
+- Install from `git+https://github.com/CodeReclaimers/hotwell@v0.5.0`.
+
+**Why.** A review of the simulator against the physics of a real plant found that
+the detailed (Åström–Bell) drum lost water when load fell, where a real drum gains
+it, that vessels could run below empty or above full, and that the hotwell had no
+way to reject surplus water. This release fixes those and adds optional equipment.
+
+### Changed — physics of the standard plant
+
+- **Åström–Bell drum, steam under the surface.** The steam's residence time follows
+  the steam flow leaving through the water surface, instead of a constant 12 s.
+  Drum water at 36 MW is now 2.2 t above that at 60 MW; it was 1.8 t below.
+- **Hotwell.** 16 m² instead of 8 m², sized for the load swing. It starts at
+  +0.07 m. Makeup opens at −0.30 m (was −0.15 m), and a new **spill valve** sends
+  surplus water to the storage tank from +0.30 m.
+- **Tanks have a top and a bottom.**
+  - Below empty, the water surface stands in the pump suction pipe.
+  - The deaerator overflows to the hotwell from +0.8 m, and its level instrument
+    reads to +1.0 m, so DA_HI can be reached.
+  - Water over the condenser tubes raises condenser pressure; water above the
+    bundle leaves through the hood relief.
+- **The furnace trips when the bus goes dead** (`MFT:bus_dead`): its fuel pump and
+  fans are electric.
+- **Steady-state start** is one joint solve. It works at every load from 25 to
+  70 MW, and the drift over 600 s at rated load is 0.0000 % (0.0283 % in 0.4.x).
+
+### Changed — instruments and control
+
+- **Drum-level transmitters read the collapsed level**, the water without the
+  bubbles, as a pressure-difference transmitter does
+  (`sensors.drum_level_reads: collapsed`; `froth` gives the old reading). Only the
+  Åström–Bell drum is affected.
+- **Separate speed transmitters.** UF_SHED, UF_TRIP and OVERSPEED read their own
+  transmitter, and the governor its own pickup. A failed panel instrument no
+  longer lets the turbine overspeed without a trip.
+- **Hotwell makeup and spill loops** keep their opening point across manual, and
+  their integrator is zero while the valve is shut in automatic.
+
+### Added
+
+- **Optional equipment, off in the standard plant:**
+  - `economizer`: heats the feedwater with part of the furnace heat.
+  - `solar` and `battery`: a 24 MW solar field and a 20 MW / 80 MWh battery beside
+    the generator, with an automatic controller and manual control, random and
+    scripted clouds, a clock (`init.start_hour`) and a daily load curve
+    (`daily_load`). Five instruments, six actions, three alarms (GEN_LO, BATT_LO,
+    BATT_HI), four fault events (`solar_degrade`, `battery_power_loss`,
+    `battery_capacity_loss`, `trip_battery`), procedure NOP-05 and manual chapter
+    09. Design: `docs/design/solar-battery-stage1.md`.
+- **Gauge glasses** on the drum, hotwell and deaerator, read on request with
+  `Simulator.read_local` (`hotwell.local`).
+- `scripts/run_tests.py` runs the tests in parallel; `scripts/solar_day.py`,
+  `solar_battery_sizing.py`, `speed_protection.py` and `drum_level_reads.py`
+  produce the figures quoted in the documents.
+
+### Faster
+
+- An hour of simulated time takes 10.8 s, against 15.9 s at the 0.4.0 release
+  (different days, same machine; `test_m3_casualties.py`).
+
+### Known, not changed (HANDOFF "For future investigation")
+
+- The safety valve is too small if the furnace keeps firing with too little feed.
+- A furnace trip does not trip the turbine, because the plant has no backup power.
+- The battery cannot carry the bus alone. Losing it at a discharge of 14 MW or more
+  can shed the non-vital load.
+- The NPSH trips and COND_P_HIHI still read the panel instrument.
+
 ## 0.4.1 — 2026-11-29
 
 **Upgrade notes (read first).**

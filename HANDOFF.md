@@ -1,17 +1,31 @@
-# HANDOFF — hotwell 0.4.1
+# HANDOFF — hotwell 0.5.0
 
-Benchmark-readiness core release 0.4.0 (2026-11-07, plan
-`PLAN-0.4-benchmark-core.md`, approved; decisions Q1–Q5 in its §4), plus the 0.4.1
-protection and envelope fix (2026-11-29, tag `v0.4.1`; see "0.4.1" below and
-CHANGELOG). Public at <https://github.com/CodeReclaimers/hotwell> (MIT), installed
-from GitHub tags only:
-`pip install "hotwell @ git+https://github.com/CodeReclaimers/hotwell@v0.4.1"`.
+Release 0.5.0 (2026-12-24, tag `v0.5.0`): physics corrections from the review of
+2026-12-09, separate speed transmitters, gauge glasses, and optional economizer,
+solar field and battery. Public at <https://github.com/CodeReclaimers/hotwell> (MIT),
+installed from GitHub tags only:
+`pip install "hotwell @ git+https://github.com/CodeReclaimers/hotwell@v0.5.0"`.
 
 This file is the current state. History lives elsewhere:
 - `CHANGELOG.md` lists every change per milestone (M0–M7) and starts with upgrade notes.
 - `progress-*.md` holds per-commit logs with verbatim evidence and rejected alternatives.
 - Earlier HANDOFFs are in git: `git show v0.3.0:HANDOFF.md`, and the 0.4.0
   milestone-by-milestone diary at `git show 3e381c3:HANDOFF.md`.
+
+## 0.5.0 (2026-12-24)
+
+CHANGELOG 0.5.0 lists every change and starts with upgrade notes. In short:
+
+- **Every 0.4.1 trajectory and hash stops reproducing, and a 0.4.1 configuration
+  file is refused.**
+- **Drum (Åström–Bell):** the steam residence time follows the steam flow through
+  the surface, so the drum holds more water at low load, as a real one does. Its level
+  transmitters read the collapsed level.
+- **Hotwell:** 16 m², a spill valve beside the makeup valve, and a mid-band start.
+- **Tanks** can no longer run below empty or above full.
+- **The furnace trips on a dead bus. The governor and the speed trips have their own
+  transmitters.**
+- **Optional, off by default:** economizer, solar field, battery.
 
 ## 0.4.1 (2026-11-29, Alan: "Go ahead with all 3 fixes")
 
@@ -55,8 +69,8 @@ All 0.4.0 milestones are complete: M0, M1, M2, M3, M4, M4b, M5, M5b, M6, M7.
 Consumers:
 - **hotwell-panel** is still pinned to `v0.3.0` (GitHub tag) and has not been migrated.
   The list is under "Notes for the panel phase".
-- **hotwell-bench** (private, not created on GitHub) has a draft plan,
-  `../hotwell-bench/PLAN-bench-0.1.md`, awaiting answers to B-Q1…B-Q8.
+- **hotwell-bench** pins a hotwell tag. Moving it to 0.5.0 is its own task: every item
+  has to be generated again.
 
 ## How to run
 
@@ -76,6 +90,9 @@ uv venv .venv && uv pip install -e '.[dev]'
 | `scripts/golden_hashes.py [SRC]` | the six golden runs, computed independently |
 | `scripts/quiet_day.py [--fidelity …] [--operator closed-loop\|fixed] [--seed N]` | 24-h acceptance day |
 | `scripts/fault_detectability.py [--fidelity …] [--workers N]` | oracle-twin detectability sweep |
+| `scripts/solar_day.py day\|loss` | 24 h with solar field and battery, with plan and plot options; loss of the battery at several powers |
+| `scripts/solar_battery_sizing.py` | sizing of the solar field and battery |
+| `scripts/speed_protection.py`, `scripts/drum_level_reads.py` | transmitter comparisons |
 | `scripts/level_mode_ringdown.py` | AB + 3E slow level-mode ring-down (M4b) |
 | `scripts/gen_manual.py [--check]` | manual GENERATED blocks |
 | `scripts/gen_steam_props.py`, `scripts/audit_steam_props.py` | property fits; IAPWS-97 audit (optional `iapws`) |
@@ -85,28 +102,31 @@ this machine.
 
 ## Test results
 
-Release run, 2026-11-07, on `release-0.4` with the version bump applied:
+Release run, 2026-12-24, in a new environment with the 0.5.0 package installed
+(numpy 2.5.1, scipy 1.18.0; the tests import the source tree, and the installed files
+were compared with it: identical):
 
-- Default gate: `182 passed, 6 deselected in 181.83s (0:03:01)`.
-- Slow set (`pytest -m slow`): `6 passed, 182 deselected in 1094.28s (0:18:14)`.
-  AB ring-down ζ 0.4386, late/first 0.014; two_state + 3E ring-down ζ 0.4840, late/first 0.017.
-- ruff clean; `gen_manual.py --check` exit 0.
+- Default set: `459 passed of 459 collected in 102.0 s wall, 863.7 s of tests`.
+- Slow set: `39 passed of 39 collected in 424.8 s wall, 2432.0 s of tests`.
+- `scripts/level_mode_ringdown.py`: ζ over the half cycle 0.434 (AB + 3E, late/first
+  0.017) and 0.458 (two_state + 3E, late/first 0.038).
+- `gen_manual.py --check` exit 0. ruff: 35 findings, none new in this release.
 
-Evidence below is the tests' own printout (`pytest -s`) from that run unless noted.
+Evidence below is the tests' own printout (`pytest -s`) for 0.5.0.
 
-| Test | Status | Evidence (0.4.0) |
+| Test | Status | Evidence (0.5.0) |
 |---|---|---|
 | T1 property anchors | pass | Tsat(8 MPa) 295.06 °C, Tsat(0.15 MPa) 111.37 °C, h_g(8 MPa) 2758.1 kJ/kg |
-| T2 steady state | pass | scaled ‖ẏ‖_max 2.910e-16 1/s at init. Worst 600 s drift 0.0283 % of span (`drum.U`; gate 1 %). See Known issues: 0.0000 % at 0.2.0, 0.0266 % at 0.3.0 |
-| T3 mass audit | pass | −0.000000 % of 27.81 t over 600 s |
-| T4 energy audit | pass | residual −0.0023 MW = −0.0012 % of firing |
+| T2 steady state | pass | scaled ‖ẏ‖_max 2.037e-15 1/s at init. Worst 600 s drift 0.0000 % of span (gate 1 %) |
+| T3 mass audit | pass | 0.000000 % of 36.86 t over 600 s |
+| T4 energy audit | pass | residual −0.0000 MW |
 | T5 determinism | pass | six golden runs reproduce state + observation hashes and step counts (`tests/test_golden_hashes.py`) |
-| T6 droop | pass | ΔP_e 6.362 MW; Δf −0.3200 Hz vs analytic −0.3181 Hz → 100.6 % (gate ±5 %) |
-| T7 casualty (unrecovered) | pass | FP1_SUCTION at +92.90 s (window 45–120 s); MFT via DRUM_LVL_LOLO; first-out CP1_TRIP:overload |
-| T8 casualty (recovered) | pass | zero trips; levels at +300 s: drum +1.0 mm, DA +0.002 m, HW −0.003 m |
-| T9 inverse response | pass | AB swell +6.1 mm on the load step; two_state −0.0 mm (monotone) |
+| T6 droop | pass | ΔP_e 6.364 MW; Δf −0.3200 Hz vs analytic −0.3182 Hz → 100.6 % (gate ±5 %) |
+| T7 casualty (unrecovered) | pass | FP1_SUCTION at +92.95 s (window 45–120 s); MFT via DRUM_LVL_LOLO; first-out CP1_TRIP:overload |
+| T8 casualty (recovered) | pass | zero trips; levels at +300 s: drum +1.0 mm, DA +0.002 m, HW +0.069 m (starts at +0.070) |
+| T9 inverse response | pass | AB swell +6.0 mm on the load step; two_state −0.0 mm (monotone) |
 | T10 sensor fault | pass | bias → underfeed; −350 mm bias → DRUM LEVEL LOW alarm, no LOLO trip (0.4.1: the trip reads the protection transmitter) |
-| T11 performance | pass | 1 h simulated in 15.9 s wall (227× real time; budget 60 s) |
+| T11 performance | pass | 1 h simulated in 10.8 s wall (333× real time; budget 60 s) |
 | T12 action validation | pass | rejections recorded with reasons, no raise |
 
 0.4.0 gates (all in the default gate unless marked slow):
@@ -129,35 +149,35 @@ trip at t = 300 s). First activation, seconds after the trip:
 
 | Event | two_state + 1E | AB + 3E | Target |
 |---|---|---|---|
-| DRUM_P_HI (pegging demand lost; clears) | +19.30 | +90.45 | — |
-| DA_LO | +23.15 | +21.85 | — |
-| HOTWELL_HI | +57.35 | +57.20 | — |
-| **FP1_SUCTION trip** | **+92.90** | **+78.20** | **45–120 s** ✓ |
-| DRUM_LVL_HI | — | +89.30 | — |
-| SAFETY_VALVE (lifts; cycles in two_state) | +98.15 | +99.10 | believable (D16) |
-| DRUM_LVL_HIHI → turbine trip | — | +100.55 | — |
-| FREQ_HI | — | +102.60 | — |
-| DRUM_LVL_LO | +112.70 | +202.90 | — |
-| **DRUM_LVL_LOLO → MFT → plant dead** | **+127.50** | **+223.40** | required ✓ |
+| DRUM_P_HI | +19.30 | +91.35 | — |
+| DA_LO | +23.15 | +22.05 | — |
+| **FP1_SUCTION trip** | **+92.95** | **+79.40** | **45–120 s** ✓ |
+| HOTWELL_HI | +94.60 | +94.60 | — |
+| FP2_SUCTION | +97.15 | — | — |
+| SAFETY_VALVE (lifts; cycles in two_state) | +97.55 | +99.85 | believable (D16) |
+| DRUM_LVL_LO | +112.20 | +106.55 | — |
+| **DRUM_LVL_LOLO → MFT → plant dead** | **+127.15** | **+117.80** | required ✓ |
 
 - First-out, two_state: CP1_TRIP:overload → FP1_SUCTION → FP1_TRIP:FP1_SUCTION →
-  DRUM_LVL_LOLO.
-- First-out, AB: the same, with DRUM_LVL_HIHI before LOLO.
-- Safety-valve relief: 916.2 kg (two_state), 11 391.0 kg (AB).
-- The dead plant's end-of-run energy residual (−28.49 % / +99.97 %) is the known
+  FP2_SUCTION → DRUM_LVL_LOLO.
+- First-out, AB: the same without FP2_SUCTION.
+- Safety-valve relief: 888.9 kg (two_state), 930.4 kg (AB).
+- AB no longer reaches the high-level trip: the level transmitters read the
+  collapsed level, which falls when feed is lost.
+- The dead plant's end-of-run energy residual (−32.49 % / −19.77 %) is the known
   transient behaviour of a steady-state diagnostic, not an audit failure.
 - Phase-1 analysis, not re-derived for 0.4.0: the DA buffer consumes most (≈85 s at
   0.1.0) of the time to first trip, as the phase-1 plan intended.
 
 `cp1_trip_recovered` (CP-2 started +12 s): zero alarm transitions in both fidelities.
-Mass drift 0.0000 %. Energy residual +0.024 % (two_state) / −0.004 % (AB) of firing.
+Mass drift 0.0000 %. Energy residual −0.042 % (two_state) / −0.001 % (AB) of firing.
 
 `load_step`: zero alarm transitions in both fidelities. Δf and swell are in T6/T9 above.
 The step is **+6.83 MW** (non-vital demand 47.17 → 54 MW; see Known issues).
 
 ## Reference design point, achieved values
 
-`scripts/steady_state.py` (60 MW commanded). Unchanged by 0.4.0 to the printed digit:
+`scripts/steady_state.py` (60 MW commanded). Measured for 0.5.0:
 
 | Quantity | Plan | Achieved | Note |
 |---|---|---|---|
@@ -166,12 +186,12 @@ The step is **+6.83 MW** (non-vital demand 47.17 → 54 MW; see Known issues).
 | Turbine steam flow | ≈77 kg/s | 76.923 kg/s | |
 | Pegging (aux) steam | — | 10.198 kg/s | D5 |
 | Feedwater flow | — | 87.121 kg/s | = steam + pegging |
-| Firing heat (effective) | ≈180 MW | **199.593 MW** | plan's formula omits DA heating; D5 |
-| Condenser duty | — | 139.593 MW | 7.000 kPa at rated |
+| Firing heat (effective) | ≈180 MW | **199.592 MW** | plan's formula omits DA heating; D5 |
+| Condenser duty | — | 139.592 MW | 7.000 kPa at rated |
 | Energy closure | <2 % | 0.0000 % | |
-| fw valve / throttle / firing / DA LCV | — | 0.5528 / 0.8500 / 0.8009 / 0.5999 | |
-| NPSH margin FP1 / CP1 | — | 2.70 m / 1.00 m | CP trip at 0.25 m (M5b) |
-| Total water inventory | — | 27.81 t | two_state; AB 51.5 t |
+| fw valve / throttle / firing / DA LCV | — | 0.5528 / 0.8500 / 0.8009 / 0.5981 | |
+| NPSH margin FP1 / CP1 | — | 2.70 m / 1.07 m | CP trip at 0.25 m (M5b) |
+| Total water inventory | — | 36.86 t | two_state; AB 60.5 t (0.4.1: 27.81 and 51.5, smaller hotwell) |
 
 | Turbine (M2) | Value |
 |---|---|
@@ -341,9 +361,6 @@ D1–D19 are phase 1 (0.1.0); D20 onward are 0.4.0.
     (`level_mode_ringdown.py`, `test_m5_faults.py`) are the same +6.83 MW step.
   - T9 is a different mechanism (governor load reference 54 → 60 MW) and is a true
     +6 MW step.
-- **AB quiet day: hotwell peaks near +0.24 m after the ramp down to 36 MW** (≈1.9 t of
-  inventory leaves the drum). It is inside the ±0.5 m alarm band. Observed in M4b, not
-  investigated.
 - **Any PI that sits at a limit for long periods has the D26 exposure** under the
   default back-calculation anti-windup.
 - **Governor and hotwell loops dither on sensor resolution**: ±0.05 MW from the 0.01 Hz
@@ -397,8 +414,7 @@ Recorded 2026-11-29 (0.4.1), not pursued:
   Known simplifications: the reading is the water volume over the drum area, with
   no correction for density away from 8 MPa and no steam-column weight. A config
   without the key reads froth (Alan confirmed, 2026-12-22; documented in README,
-  manual 02 and `baseline.yaml`). Figures elsewhere in this file for astrom_bell
-  level transients and trips predate this.
+  manual 02 and `baseline.yaml`).
 - **Governor and speed protection have their own speed transmitters** (Alan,
   2026-12-22; review item V11). UF_SHED, UF_TRIP and OVERSPEED are on `channel:
   protection`; the governor reads the same fault-free value
@@ -442,40 +458,33 @@ Recorded 2026-11-29 (0.4.1), not pursued:
 
 Recorded on Alan's direction (2026-11-07); deliberately not pursued in 0.4.0.
 
-- **T2 steady-state drift since 0.3.0.**
-  - Worst 600 s drift by version: 0.0000 % at 0.2.0 (`c88af5d`), 0.0266 % at 0.3.0,
-    0.0283 % at 0.4.0, against a 1 % gate. In all three the init residual is
-    2.910e-16 1/s.
-  - Ruled out: the 1 kW station-service fixed-point stop. Its +1.0e-4 kg/s flow
-    offset gives ≈0.06 kg over 600 s against the observed −1.0 kg of `drum.M`.
-  - The mechanism is unknown. The 0.4.0 plan §0 still quotes the stale
-    "< 0.001 % of span".
-  - Suggested first step: the drift appears in a single commit, `9464eb2` (0.3.0,
-    station-service pump motor loads; its parent `c88af5d` shows 0.0000 %). Compare
-    `tests/test_steady_state.py -s` per-state drift across it and trace which
-    station-service term differs between the init solve and the stepped plant.
+- **T2 steady-state drift (0.3.0 to 0.4.1): gone.** It was 0.0283 % over 600 s. Since
+  the start became one joint solve (`e25bcc5`) it is 0.0000 %. How the old start
+  produced it was never traced.
 
 ## Questions for Alan
 
-None open for the core. The bench plan's questions were answered on 2026-11-07
-(`../hotwell-bench/PLAN-bench-0.1.md`).
+None open for the core. 
 
 ## Notes for the panel phase
 
-The panel runs 0.3.0. Migrating to 0.4.0 is a separate panel task:
+The panel runs 0.3.0. Migrating to 0.5.0 is a separate panel task:
 
-- **Replays:** 0.3.0 session logs will not replay (M2 physics; M4b for AB). Re-measure
+- **Replays:** 0.3.0 session logs will not replay (physics changed in 0.4.0 and 0.5.0). Re-measure
   the casualty pins from the table above; the AB column is the panel default.
 - **Annunciator:** 22 windows (was 19): `COND_P_HIHI` (legend `COND PRESS / HIGH
   HIGH`), `CP1_SUCTION`, `CP2_SUCTION`.
 - **Gauges:** +4 (`makeup_flow`, `makeup_valve_pos`, `cp1_npsh_margin`,
-  `cp2_npsh_margin`); `OBSERVATION_SPEC` is 28 instruments, appended (0.5 adds `spill_flow`, `spill_valve_pos`).
-- **Mimic:** a makeup valve with a CST terminal.
-- **Controller stations:** a hotwell-level loop station (`loop.hotwell_level.mode`,
-  `makeup_valve.manual_cmd`).
+  `cp2_npsh_margin`); `OBSERVATION_SPEC` is 28 instruments, appended (0.5.0 adds `spill_flow`, `spill_valve_pos`).
+- **Optional equipment:** the panel knows nothing of the solar field and battery (five
+  gauges, two lamps, a battery station, three windows); take the lists from
+  `observation_spec(cfg)` and `Simulator.options`.
+- **Mimic:** a makeup valve and a spill valve with a CST terminal.
+- **Controller stations:** two hotwell-level loop stations (`loop.hotwell_level.mode`,
+  `makeup_valve.manual_cmd`; `loop.hotwell_spill.mode`, `spill_valve.manual_cmd`).
 - **Adopt** `hotwell.units` (one conversion table) and `hotwell.recorder` (replaces
   `sessionlog.py`).
-- **Pin:** bump the dependency pin to `@v0.4.0`. The README no longer suggests
+- **Pin:** bump the dependency pin to `@v0.5.0`. The README no longer suggests
   `-e ../hotwell`.
 
 Standing contract notes from phase 1, all still true:
@@ -493,7 +502,7 @@ Standing contract notes from phase 1, all still true:
 ## Notes for the bench phase
 
 **Repo and pinning.**
-- hotwell-bench consumes `hotwell @ …@v0.4.0` plus an exact numpy pin (D21).
+- hotwell-bench pins a hotwell tag plus an exact numpy pin (D21).
 - Released item sets record the hotwell commit, the numpy version and per-item state
   and observation hashes.
 - hotwell is public; the bench's secrecy rests on held-out seeds and the answer key.
@@ -505,8 +514,12 @@ Standing contract notes from phase 1, all still true:
 |---|---|
 | `sensor.<instrument>`, in `OBSERVATION_SPEC` order (drum_pressure … fp2_npsh_margin) | 1000–1021 |
 | `sensor.makeup_flow`, `sensor.makeup_valve_pos`, `sensor.cp1_npsh_margin`, `sensor.cp2_npsh_margin` | 1022–1025 |
+| `sensor.spill_flow`, `sensor.spill_valve_pos` | 1026, 1027 |
+| `sensor.sunlight`, `solar_power`, `bus_load`, `battery_power`, `battery_charge` (optional equipment) | 1028–1032 |
 | `load.vital`, `load.nonvital` | 2000, 2001 |
+| `solar.cloud` | 2002 |
 | `operator` (ProcedureRunner reaction delays) | 3000 |
+| `local.drum_glass`, `local.hotwell_glass`, `local.da_glass` | 4000–4002 |
 
 The bench should draw its own item parameters from its own seed tree, never from
 these.
@@ -535,13 +548,16 @@ Noise is a config (plant) property: set it through the config dict, not the scen
 | `firing_degrade` | — | eta_factor |
 | `condenser_fouling` | — | slope_factor |
 | `tube_leak` | — | m_dot_design [kg/s] |
+| `solar_degrade` (needs `solar`) | — | output_factor |
+| `battery_power_loss` (needs `battery`) | — | power_factor |
+| `battery_capacity_loss` (needs `battery`) | — | capacity_factor |
 
-All of these take an optional `ramp_s`. Sensor faults (`sensor_fault`) come in five
+All of these take an optional `ramp_s`. `trip_battery` and `cloud` are events for the
+optional equipment; a plant without it refuses all five. Sensor faults (`sensor_fault`) come in five
 kinds: `stuck`, `bias`, `drift` (`rate`, `max_bias`), `lag` (`tau_s`) and
 `noise_increase` (`factor`).
 
-**Detectability sweep** (`scripts/fault_detectability.py`, re-run for this release;
-every row reproduced the M5/M5b values):
+**Detectability sweep** (`scripts/fault_detectability.py`, re-run for 0.5.0, standard plant):
 - Setup: constant 60 MW, the quiet-day noise preset, seed 42, step onset at 300 s,
   1 h window.
 - Detected = the faulted − fault-free twin difference exceeds max(3σ, 2 LSB) for
@@ -551,41 +567,46 @@ every row reproduced the M5/M5b values):
 - Delay after onset, two_state + 1E | AB + 3E:
 
 ```
-fault                       mag     2S+1E delay  first instr.     | AB+3E delay  first instr.
-pump_degrade fp1          0.995       6 s  fp1_current             |     2 s  fw_valve_pos
-pump_degrade fp1           0.99       1 s  feed_flow               |     2 s  fw_valve_pos
-pump_degrade fp1     0.98, 0.97       1 s  feed_flow               |     1 s  fp1_current
-pump_degrade cp1           0.99      27 s  da_lcv_pos              |    23 s  da_lcv_pos
-pump_degrade cp1     ≤ 0.98           1 s  condensate_flow         |     1 s  condensate_flow
-valve_degrade frv          0.99       n/d                          |     n/d
-valve_degrade frv          0.98      34 s  da_lcv_pos              |     2 s  fw_valve_pos
-valve_degrade frv          0.95       1 s  feed_flow               |     2 s  fw_valve_pos
-valve_degrade frv           0.9       1 s  feed_flow               |     1 s  fw_valve_pos
-valve_degrade lcv          0.99       n/d                          |     n/d
-valve_degrade lcv          0.98      27 s  da_lcv_pos              |    28 s  da_lcv_pos
-valve_degrade lcv    ≤ 0.95           1 s  condensate_flow         |     1 s  condensate_flow
-firing_degrade     0.998, 0.995       n/d                          |     n/d
-firing_degrade             0.99      15 s  drum_pressure           |    99 s  firing_rate
-firing_degrade             0.98       7 s  drum_pressure           |    21 s  fw_valve_pos
-condenser_fouling   1.05, 1.1         n/d                          |     n/d
-condenser_fouling  1.25, 1.5          1 s  cond_pressure           |     1 s  cond_pressure
-actuator_slow (fw_valve, throttle, firing; 0.5, 0.2, 0.05)  n/d    |     n/d
-actuator_stuck fw_valve             456 s  da_lcv_pos              |     4 s  fw_valve_pos
-actuator_stuck throttle               6 s  frequency               |     6 s  frequency
-actuator_stuck firing                26 s  drum_pressure           |   115 s  fw_valve_pos
-actuator_stuck da_lcv                32 s  da_lcv_pos              |    36 s  da_lcv_pos
-tube_leak                   0.1     524 s  hotwell_level           |   689 s  hotwell_level
-tube_leak                   0.3     192 s  hotwell_level           |   388 s  hotwell_level
-tube_leak                   1.0      40 s  fw_valve_pos            |   123 s  drum_level
-tube_leak                   3.0      13 s  fw_valve_pos            |    44 s  drum_level
+fault, magnitude              2S+1E delay, first instr. | AB+3E delay, first instr.
+pump_degrade fp1 0.995           6 s  fp1_current       |    2 s  fw_valve_pos
+pump_degrade fp1 0.99            1 s  feed_flow         |    2 s  fw_valve_pos
+pump_degrade fp1 0.98            1 s  feed_flow         |    1 s  fp1_current
+pump_degrade fp1 0.97            1 s  feed_flow         |    1 s  fp1_current
+pump_degrade cp1 0.99           29 s  da_lcv_pos        |   30 s  da_lcv_pos
+pump_degrade cp1 0.98            1 s  condensate_flow   |    1 s  condensate_flow
+pump_degrade cp1 0.95            1 s  condensate_flow   |    1 s  condensate_flow
+pump_degrade cp1 0.9             1 s  condensate_flow   |    1 s  condensate_flow
+valve_degrade frv 0.99        n/d                       | n/d
+valve_degrade frv 0.98          43 s  fw_valve_pos      |    2 s  fw_valve_pos
+valve_degrade frv 0.95           1 s  feed_flow         |    1 s  fw_valve_pos
+valve_degrade frv 0.9            1 s  feed_flow         |    1 s  fw_valve_pos
+valve_degrade lcv 0.99        n/d                       | n/d
+valve_degrade lcv 0.98          35 s  da_lcv_pos        |   30 s  da_lcv_pos
+valve_degrade lcv 0.95           1 s  condensate_flow   |    1 s  condensate_flow
+valve_degrade lcv 0.9            1 s  condensate_flow   |    1 s  condensate_flow
+firing_degrade 0.998          n/d                       | n/d
+firing_degrade 0.995          n/d                       | n/d
+firing_degrade 0.99             15 s  drum_pressure     |   95 s  firing_rate
+firing_degrade 0.98              7 s  drum_pressure     |   42 s  firing_rate
+condenser_fouling 1.05        n/d                       | n/d
+condenser_fouling 1.1         n/d                       | n/d
+condenser_fouling 1.25           1 s  cond_pressure     |    1 s  cond_pressure
+condenser_fouling 1.5            1 s  cond_pressure     |    1 s  cond_pressure
+tube_leak 0.1                  897 s  hotwell_level     | 1118 s  hotwell_level
+tube_leak 0.3                  293 s  hotwell_level     |  607 s  hotwell_level
+tube_leak 1.0                   40 s  fw_valve_pos      |  162 s  drum_level
+tube_leak 3.0                   13 s  fw_valve_pos      |   48 s  drum_level
+actuator_stuck fw_valve        449 s  da_lcv_pos        |    5 s  fw_valve_pos
+actuator_stuck throttle          6 s  frequency         |    6 s  frequency
+actuator_stuck firing           26 s  drum_pressure     |  128 s  fw_valve_pos
+actuator_stuck da_lcv           23 s  da_lcv_pos        |   37 s  da_lcv_pos
+actuator_slow (fw_valve, throttle, firing; 0.5, 0.2, 0.05): n/d in both
 ```
-
-(Rows with identical results are merged; the script prints one row per magnitude.)
 
 Readings for item design:
 1. **actuator_slow is undetectable at constant load** at every factor. It needs a
    transient: a ramp or a background operation.
-2. **A stuck FRV takes 456 s under 1E but 4 s under 3E.** The 3E loop dithers the
+2. **A stuck FRV takes 449 s under 1E but 5 s under 3E.** The 3E loop dithers the
    valve on feed-flow noise, so a stuck valve shows as the dither stopping.
 3. A degraded pump is visible only while it runs: swapping off a degraded FP-1
    restores the FRV position (0.5528 → 0.6519 → 0.5534; M5 test). Background swaps
@@ -600,29 +621,28 @@ stability boundary for the AB + 3E trim. An injected mis-tune, or phase lag in t
 (a sensor `lag` on drum_level or feed_flow), should produce a growing ~30 min
 oscillation at a predictable rate against a stable baseline. Not built or swept.
 
-**Quiet-day statistics** (`scripts/quiet_day.py`, closed-loop operator, seed 42, release
-run):
+**Quiet-day statistics** (`scripts/quiet_day.py`, closed-loop operator, seed 42, 0.5.0):
 
 | | two_state + 1E | AB + 3E |
 |---|---|---|
 | result | PASS | PASS |
-| wall for 24 h | 393.0 s (220×) | 440.2 s (196×) |
+| wall for 24 h | 304.2 s (284×) | 331.0 s (261×) |
 | trips / rejected actions | none / 0 | none / 0 |
-| mass audit drift | +0.00000 % | −0.00000 % |
+| mass audit drift | +0.00000 % | +0.00000 % |
 | alarm transitions | 0 | 0 |
 | makeup valve max command | 0.0 | 0.0 |
 | NOP-01 (CP swap) / NOP-02 (FP swap) | completed 06:00:05–06:03:36 / 18:00:35–18:04:07 | same |
-| sensed frequency [Hz] | 59.80 @ 18.02 h … 60.16 @ 3.50 h | 59.85 @ 10.82 h … 60.16 @ 3.50 h |
-| sensed drum level [mm] | −38 @ 18.05 h … +55 @ 18.02 h | −36 @ 10.39 h … +37 @ 3.25 h |
-| sensed drum pressure [MPa] | 7.56 @ 18.02 h … **8.38 @ 18.04 h** | 7.90 @ 10.32 h … 8.10 @ 3.14 h |
-| sensed DA level [m] | −0.128 … +0.126 (both at the FP swap) | −0.016 … +0.014 |
-| sensed hotwell level [m] | −0.048 … +0.038 | −0.020 … **+0.244 @ 4.24 h** |
+| sensed frequency [Hz] | 59.80 @ 18.02 h … 60.16 @ 3.50 h | 59.85 @ 10.83 h … 60.15 @ 3.50 h |
+| sensed drum level [mm] | −38 @ 18.05 h … +55 @ 18.02 h | −36 @ 10.65 h … +31 @ 4.12 h |
+| sensed drum pressure [MPa] | 7.56 @ 18.02 h … **8.38 @ 18.04 h** | 7.90 @ 10.32 h … 8.10 @ 3.23 h |
+| sensed DA level [m] | −0.127 … +0.126 (both at the FP swap) | −0.014 … +0.013 |
+| sensed hotwell level [m] | +0.043 … +0.091 | −0.093 @ 4.12 h … +0.092 |
 | sensed condenser pressure [kPa] | 6.10 @ 8.08 h … 7.25 @ 0.77 h | same |
 | sensed FP-1 NPSH margin min [m] | 2.55 | 2.55 |
 | sensed MW out | 34.6 … 61.1 | 34.6 … 61.1 |
-| state hash | `90b95ce5…` | `e05dc79d…` |
+| state hash | `07d64cf2…` | `174b496f…` |
 
-What these extrema show (not captured in M6; first seen in this release run):
+What these extrema show:
 - **In two_state + 1E the 18:00 feed-pump swap is the day's largest transient**:
   drum pressure 7.56 → 8.38 MPa within ~1 min, against DRUM_P_HI at 8.40 MPa / 2 s.
   That is a 2-LSB margin, so another seed may alarm during a routine swap. Under
@@ -632,7 +652,7 @@ What these extrema show (not captured in M6; first seen in this release run):
   is clamped at 0 and has 0.1 kg/s resolution, so a true zero reads up to 0.2 kg/s. A
   model may read that as makeup in use; it is noise.
 - NOP-03 completed 287/287 in both. Trims that needed moves: 116 (two_state) and 112
-  (AB) in the M6 run; this run's printout lists each trim but not the count.
+  (AB) in the M6 run (0.4.0); not recounted since.
 
 The noise preset (`QUIET_DAY_SENSOR_NOISE`, `QUIET_DAY_LOAD_NOISE`) is **provisional**:
 plausible orders of magnitude, not calibrated instrument data. The bench owns item
@@ -643,6 +663,8 @@ symptom-based, and `test_manual_sync.py` forbids fault-event names in it.
 
 ## Release history (summary; full detail in CHANGELOG)
 
+- **0.5.0 (2026-12-24)** — drum, hotwell and tank physics; separate speed
+  transmitters; gauge glasses; optional economizer, solar field and battery.
 - **0.4.1 (2026-11-29)** — envelope guard, safety valve on process pressure,
   drum-level trips on a protection transmitter (section "0.4.1" above).
 - **0.4.0 (2026-11-07)** — benchmark-readiness core.
