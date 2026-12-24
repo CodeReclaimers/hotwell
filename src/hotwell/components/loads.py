@@ -103,6 +103,8 @@ class LoadDriver:
         self._gens = ({b: streams.stream(f"load.{b}") for b in BLOCK_NAMES}
                       if streams is not None else None)
         self.ramps: dict[str, _Ramp] = {}
+        #: daily load: non-vital p0 [W] as a function of time [s], or None
+        self.daily = None
         #: this step's raw draws {block: z} (I2 twin tests); None before step 1.
         self.last_draws: dict[str, float] | None = None
 
@@ -117,8 +119,11 @@ class LoadDriver:
             n = max(1, int(round(ramp_s / self.dt)))
             self.ramps[target] = _Ramp(block.p0, p0, 0, n)
 
-    def advance(self) -> None:
-        """One step: move active ramps one increment, then draw the noise."""
+    def advance(self, t: float = 0.0) -> None:
+        """One step from time t: follow the daily load, move active ramps one
+        increment, then draw the noise."""
+        if self.daily is not None:
+            self.blocks["nonvital"].p0 = self.daily(t + self.dt)
         for name in list(self.ramps):
             r = self.ramps[name]
             r.k += 1

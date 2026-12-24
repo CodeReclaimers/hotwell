@@ -63,7 +63,8 @@ class ActionRecorder:
         assert sc is not None, "recording needs a scenario for seed/init/max_t"
         events = tuple(ScenarioEvent(r.fire_t, r.kind, r.params) for r in self.records)
         return Scenario(name=name or f"{sc.name}_recorded", seed=sc.seed, load_mw=sc.load_mw,
-                        mode=sc.mode, events=events, max_t=sc.max_t)
+                        mode=sc.mode, events=events, max_t=sc.max_t,
+                        start_hour=sc.start_hour, daily_load=sc.daily_load)
 
     def to_yaml(self, path: str | Path, name: str | None = None) -> Path:
         sc = self.to_scenario(name)
@@ -71,6 +72,10 @@ class ActionRecorder:
                "init": {"load_mw": sc.load_mw, "mode": sc.mode},
                "events": [{"t": e.t, "type": e.type, **e.params} for e in sc.events],
                "end": {"max_t": sc.max_t}}
+        if sc.start_hour:
+            doc["init"]["start_hour"] = sc.start_hour
+        if sc.daily_load:
+            doc["daily_load"] = [list(p) for p in sc.daily_load]
         p = Path(path)
         p.write_text("# Recorded by hotwell.recorder.ActionRecorder; replays bit-identically\n"
                      "# with the same plant config.\n"

@@ -55,6 +55,12 @@ Solar returning (18 MW regained, from 60 MW) takes the frequency to about
 61.0 Hz, and the safety valve lifts at 30 and 60 s but not at 180 s. So at 24 MW
 of solar the battery is needed to ride through a large cloud.
 
+**Update, step 2 (solar field built).** Those runs had no delay for the cloud to
+cross the array. With the 60 s crossing time, losing all 24 MW brings the lowest
+frequency to 58.84 Hz (simple drum model, no shed) and 58.79 Hz (detailed, load
+shed). The shed setpoint is 58.8 Hz, so the plant is at the limit and the
+conclusion stands.
+
 ## Model
 
 Power balance on the generator:

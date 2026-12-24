@@ -98,7 +98,14 @@ OBSERVATION_SPEC: tuple[InstrumentSpec, ...] = (
 #: instruments, present only when that section has `enabled: true`. Always after
 #: OBSERVATION_SPEC and in this order. OBSERVATION_SPEC stays the list of the
 #: plant without options, so runs without them keep their hashes.
-OPTIONAL_INSTRUMENTS: dict[str, tuple[InstrumentSpec, ...]] = {}
+OPTIONAL_INSTRUMENTS: dict[str, tuple[InstrumentSpec, ...]] = {
+    "solar": (
+        InstrumentSpec("sunlight", "W/m2", 0.0, 1500.0, 1.0, "sunlight on level ground"),
+        InstrumentSpec("solar_power", "W", 0.0, 40.0e6, 1.0e5, "solar field output"),
+        InstrumentSpec("bus_load", "W", 0.0, 100.0e6, 1.0e5,
+                       "total load on the bus, station service included"),
+    ),
+}
 
 
 def observation_spec(cfg: dict) -> tuple[InstrumentSpec, ...]:

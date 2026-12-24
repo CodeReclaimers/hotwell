@@ -52,6 +52,25 @@ One setting has a fallback that differs from the standard plant.
 the key gets `froth`, the behaviour before the setting existed. See chapter 02 of the
 [operating manual](docs/manual/00-index.md).
 
+Optional equipment is off in the standard plant and has its own section:
+
+- `economizer`: heats the feedwater with part of the furnace heat.
+- `solar`: a 24 MW solar field on the bus, so the generator carries the load minus the
+  solar power. It adds three instruments (`sunlight`, `solar_power`, `bus_load`) and two
+  operator actions (`solar.limit_mw`, `solar.connect`). `random_clouds.depth` above 0
+  adds random clouds; a `cloud` scenario event adds a scripted one. `mw_out` stays the
+  generator output, and a scenario's `load_mw` is the load on the bus.
+  `hotwell.sensors.observation_spec(cfg)` gives the instrument list for a configuration.
+
+A scenario can set the clock and a load that follows it:
+
+```yaml
+init: {start_hour: 6.0}      # default 0 = midnight
+daily_load: [[0, 46], [4, 40], [6, 42], [9, 56], [16, 56], [18.5, 66], [21, 66], [24, 46]]
+events:
+  - {t: 3600, type: cloud, depth: 0.6, ramp_s: 60, duration_s: 900}
+```
+
 ## Run a scenario
 
 ```bash

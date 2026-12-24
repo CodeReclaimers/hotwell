@@ -121,6 +121,21 @@ loads:
   #     nonvital: {sigma_w: 3.0e+5, tau: 120.0}
   noise: {}
 
+solar:                    # optional solar field on the bus (components/solar.py).
+                          # Absent section or enabled: false = the plant without it.
+  enabled: false
+  p_rated: 24.0e+6        # W AC; sizing: docs/design/solar-battery-stage1.md
+  g_rated: 834.0          # W/m2 that gives p_rated: clear noon at the date below
+  latitude_deg: 35.0
+  day_of_year: 81         # equinox, 12 h of daylight
+  tau_field: 60.0         # s - time for a cloud to cross the array
+  rate: 0.1               # 1/s of p_rated - how fast the inverter changes output
+  random_clouds:          # depth 0 = none
+    depth: 0.0            # fraction of the light lost under full cloud
+    tau: 900.0            # s - how long clouds and gaps last
+    threshold: 0.5        # higher = clearer sky
+    width: 0.15           # smaller = sharper cloud edges
+
 firing:
   eta_comb: 0.89          # combustion efficiency
   q_fuel_max: 280.0e+6    # W fuel heat at firing.x = 1 (249.2 MW effective max)

@@ -75,7 +75,19 @@ ACTION_SCHEMA: tuple[ActionSpec, ...] = tuple(
     ]
 )
 
+#: Actions that come with optional equipment: config section -> its actions.
+#: ACTION_SCHEMA stays the list of the plant without options.
+OPTIONAL_ACTIONS: dict[str, tuple[ActionSpec, ...]] = {
+    "solar": (
+        ActionSpec("solar.limit_mw", "float", 0.0, 40.0,
+                   "highest solar output the inverter may deliver [MW]", "always"),
+        ActionSpec("solar.connect", "bool", None, None,
+                   "connect/disconnect the solar field", "bus energized"),
+    ),
+}
+
 _SCHEMA_BY_KEY = {s.key: s for s in ACTION_SCHEMA}
+_SCHEMA_BY_KEY.update((s.key, s) for specs in OPTIONAL_ACTIONS.values() for s in specs)
 
 
 def check_schema(key: str, value) -> str | None:

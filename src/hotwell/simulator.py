@@ -31,6 +31,7 @@ from hotwell.components.pumps import (
     MODE_STOPPED,
     MODE_TRIPPED,
 )
+from hotwell.components.solar import SolarField
 from hotwell.control.loops import Commands, ControlSystem, GovernorParams
 from hotwell.control.pid import PIParams
 from hotwell.faults import PLANT_FAULT_TYPES, FaultDriver
@@ -97,6 +98,12 @@ class Simulator:
             if ev.type == "sensor_fault" and ev.params["target"] not in self.sensors.spec:
                 raise ValueError(f"{scenario.name}: sensor_fault: this plant has no "
                                  f"instrument {ev.params['target']!r}")
+            if ev.type == "cloud" and self.plant.solar_params is None:
+                raise ValueError(f"{scenario.name}: cloud: this plant has no solar field")
+        self.solar = (SolarField(self.plant.solar_params, self.streams, DT)
+                      if self.plant.solar_params is not None else None)
+        self.solar_limit = float("inf")   # operator's limit [W]
+        self.start_hour = scenario.start_hour if scenario is not None else 0.0
         self.load_driver = LoadDriver(self.plant.loads,
                                       cfg["loads"].get("noise"), self.streams, DT)
         self.fault_driver = FaultDriver(self.disc, DT)
@@ -151,10 +158,17 @@ class Simulator:
     def _reject(self, key: str, value, reason: str) -> None:
         self.rejected.append(RejectedAction(self.t, {key: value}, reason))
 
+    @property
+    def clock_hour(self) -> float:
+        """Clock time [h], 0 to 24."""
+        return (self.start_hour + self.t / 3600.0) % 24.0
+
     def apply_actions(self, actions: dict) -> None:
         """Validate and apply an action dict (invalid entries recorded)."""
         for key, value in actions.items():
             reason = check_schema(key, value)
+            if reason is None and self.solar is None and key.startswith("solar."):
+                reason = f"unknown action key: {key} (this plant has no solar field)"
             if reason is not None:
                 self._reject(key, value, reason)
                 continue
@@ -187,6 +201,13 @@ class Simulator:
                 self._reject(key, value, "bus deenergized")
             else:
                 disc.nonvital_connected = bool(value)
+        elif key == "solar.limit_mw":
+            self.solar_limit = float(value) * 1e6
+        elif key == "solar.connect":
+            if not disc.breaker_closed:
+                self._reject(key, value, "bus deenergized")
+            else:
+                disc.solar_connected = value
         elif key.startswith("loop."):
             ctl.loop(key.split(".")[1]).mode = value
         elif key == "fw_valve.manual_cmd":
@@ -286,6 +307,9 @@ class Simulator:
             elif ev.type == "set_load":
                 self.load_driver.set_load(p["target"], float(p["p0"]),
                                           float(p.get("ramp_s", 0.0)))
+            elif ev.type == "cloud":
+                self.solar.add_cloud(float(p["depth"]), float(p["ramp_s"]),
+                                     float(p["duration_s"]))
             elif ev.type == "action":
                 self.apply_actions(p["command"])
             elif ev.type in PLANT_FAULT_TYPES:
@@ -331,6 +355,10 @@ class Simulator:
         self.disc.turbine_trip = True
         self.y[self.plant.throttle.i_x] = 0.0
         self.disc.breaker_closed = False
+        if self.solar is not None:        # no bus for the inverter to follow
+            self.solar.trip()
+            self.disc.p_solar = 0.0
+            self.disc.solar_connected = False
         for p in PUMP_NAMES:
             self._trip_pump(p, "bus_dead")
         if not self.disc.mft:
@@ -379,6 +407,10 @@ class Simulator:
         truth["da_lcv_pos"] = self.commands.lcv_x
         truth["makeup_valve_pos"] = self.commands.mu_x
         truth["spill_valve_pos"] = self.commands.spill_x
+        if self.solar is not None:
+            truth["sunlight"] = self.solar.sunlight
+            truth["solar_power"] = self.disc.p_solar
+            truth["bus_load"] = aux.p_elec + self.disc.p_solar
         self._truth = truth
         return self.sensors.sample(self.t, truth, noisy=noisy)
 
@@ -408,6 +440,8 @@ class Simulator:
             "nonvital_connected": self.disc.nonvital_connected,
             "breaker_closed": self.disc.breaker_closed,
         })
+        if self.solar is not None:
+            d["solar_connected"] = self.disc.solar_connected
         return d
 
     def _historian_signals(self) -> list[str]:
@@ -448,7 +482,11 @@ class Simulator:
             self.apply_actions(actions)
         # 1b. load schedule ramps + load process noise, plant-fault ramps
         #     (all frozen during RK4)
-        self.load_driver.advance()
+        self.load_driver.advance(self.t)
+        if self.solar is not None:
+            self.solar.advance((self.start_hour + (self.t + self.dt) / 3600.0) % 24.0,
+                               self.solar_limit if self.disc.solar_connected else 0.0)
+            self.disc.p_solar = self.solar.power
         self.fault_driver.advance(self.t)
         # 2. controllers on previous sensed observation; the governor on the
         #    previous step's speed pickup
@@ -549,7 +587,13 @@ class Simulator:
         cfg = self.cfg
         p0 = cfg["design"]["p_drum"]
         p_rated = cfg["design"]["p_rated"]
-        load_w = load_mw * 1e6
+        # load_mw is the load on the bus. A solar field carries part of it and the
+        # generator the rest: load_w, equal to load_mw without a field or sun.
+        p_solar = 0.0
+        if self.solar is not None:
+            self.solar.reset(self.start_hour)
+            p_solar = self.disc.p_solar = self.solar.power
+        load_w = load_mw * 1e6 - p_solar
         vf_frac = cfg["loads"]["vital_fraction"]
 
         # load_mw is the commanded GROSS electrical output. Station service
@@ -559,7 +603,7 @@ class Simulator:
         # The pump draw depends on the solved flows, so the block power is an
         # unknown of the root solve below.
         def set_blocks(p_station_service: float) -> None:
-            p_blocks = load_w - p_station_service
+            p_blocks = load_w + p_solar - p_station_service
             plant.loads.vital.p0 = vf_frac * p_blocks
             plant.loads.nonvital.p0 = (1.0 - vf_frac) * p_blocks
 
@@ -645,7 +689,7 @@ class Simulator:
             yy = u[:reg.n]
             lcv = u[reg.n]
             p_b = u[reg.n + 1]
-            set_blocks(load_w - p_b)   # set_blocks takes the station service
+            set_blocks(load_w + p_solar - p_b)   # set_blocks takes the station service
             cmds = Commands(fw_cmd=yy[i_fw], throttle_cmd=yy[i_thr],
                             firing_cmd=yy[i_fir], lcv_x=lcv)
             ydot, aux = plant.deriv(yy, cmds, disc)
@@ -658,7 +702,7 @@ class Simulator:
             r[k + 2] = plant.drum_level_measured(aux) / 1e-3
             r[k + 3] = aux.da_level_rel / 1e-3
             r[k + 4] = (yy[i_omega] - omega0) / 1e-3
-            r[k + 5] = (p_b - (load_w - aux.p_station_service)) / 1e3
+            r[k + 5] = (p_b - (load_w + p_solar - aux.p_station_service)) / 1e3
             return r
 
         # n+2 unknowns (states + lcv_x + P_b) / n+2 residuals: the three
@@ -696,7 +740,7 @@ class Simulator:
         lcv0 = _valve_for(_cond_flow, m_turb, "deaerator level valve")
         _, aux0 = plant.deriv(y, Commands(fw_cmd=y[i_fw], throttle_cmd=y[i_thr],
                                           firing_cmd=y[i_fir], lcv_x=lcv0), disc)
-        u0 = np.concatenate([y, [lcv0, load_w - aux0.p_station_service]])
+        u0 = np.concatenate([y, [lcv0, load_w + p_solar - aux0.p_station_service]])
         sol = root(residual, u0 / u_char, method="hybr", options={"xtol": 1e-13})
         # hybr's own success flag is not the criterion (it reports "not making
         # good progress" at an already-converged point); judge the solve by
@@ -705,7 +749,16 @@ class Simulator:
         if not sol.success and float(np.max(np.abs(sol.fun))) > 1e-6:
             raise RuntimeError(f"steady-state root failed: {sol.message}")
         u_sol = sol.x * u_char
-        set_blocks(load_w - float(u_sol[reg.n + 1]))
+        set_blocks(load_w + p_solar - float(u_sol[reg.n + 1]))
+        sc = self.scenario
+        if sc is not None and sc.daily_load:
+            mw0 = sc.load_at(self.start_hour)
+            if abs(mw0 - load_mw) > 1e-9:
+                raise ValueError(f"{sc.name}: initial load {load_mw} MW differs from the "
+                                 f"daily_load at the start ({mw0:g} MW)")
+            nv0 = plant.loads.nonvital.p0
+            self.load_driver.daily = lambda t: nv0 + (
+                sc.load_at(self.start_hour + t / 3600.0) - mw0) * 1e6
         self.y = u_sol[:reg.n].copy()
         lcv_x = float(u_sol[reg.n])
 

@@ -34,6 +34,7 @@ from hotwell.components.pumps import (
     PumpUnit,
     solve_path_flow,
 )
+from hotwell.components.solar import SolarParams
 from hotwell.components.turbine import RotorParams, Turbine, TurbineParams
 from hotwell.components.valves import Actuator, ActuatorParams, valve_flow
 from hotwell.control.loops import Commands
@@ -57,6 +58,8 @@ class Discrete:
     safety_open: bool = False
     nonvital_connected: bool = True
     breaker_closed: bool = True
+    p_solar: float = 0.0         # [W] optional solar field, constant within a step
+    solar_connected: bool = True
     plant_dead: bool = False
     air_ingress: float = 0.0  # Pa added to condenser pressure (scenario hook)
     # 0.4.0 M5 hidden physical faults (hotwell.faults); 1.0 = healthy.
@@ -88,7 +91,7 @@ class Aux:
     m_fw: float            # [kg/s]
     q_fire: float          # [W] effective heat to fluid
     p_mech: float          # [W]
-    p_elec: float          # [W] incl. station service
+    p_elec: float          # [W] on the generator: loads + station service - solar
     p_station_service: float  # [W] running pump motor draw (part of p_elec)
     p_cond: float          # [Pa]
     q_cond_duty: float     # [W] (net of makeup heating, 0.4.0 M5b)
@@ -176,6 +179,11 @@ class Plant:
             eco_p = EconomizerParams.from_config(eco_cfg)
             if eco_p.enabled:
                 self.economizer = Economizer(eco_p, reg)
+
+        # optional solar field: parameters checked whenever the section is present
+        sol_cfg = cfg.get("solar")
+        sol_p = SolarParams.from_config(sol_cfg) if sol_cfg is not None else None
+        self.solar_params = sol_p if sol_p is not None and sol_p.enabled else None
 
         ld = cfg["loads"]
         self.loads = Loads(
@@ -381,6 +389,8 @@ class Plant:
                                      res_f.q[1], res_f.head, rho_da))
         p_e = self.loads.p_elec(omega, omega0, disc.nonvital_connected,
                                 disc.breaker_closed, p_ss)
+        if disc.p_solar:      # sources beside the generator carry part of the load
+            p_e -= disc.p_solar
         w_t = self.turbine.specific_work(p_drum, p_cond)
         self.turbine.deriv(yl, ydot, x_thr, p_drum, p_e, w_t)
         self.condenser.deriv(yl, ydot, m_exh, m_cond, m_mu, m_spill, m_da_ovf, m_shell)

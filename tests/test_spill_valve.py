@@ -407,6 +407,6 @@ def test_spill_contract_is_appended():
     assert STREAM_IDS["sensor.spill_flow"] == 1026
     assert STREAM_IDS["sensor.spill_valve_pos"] == 1027
     assert max(v for k, v in STREAM_IDS.items()
-               if k.startswith("sensor.") and "spill" not in k) == 1025
+               if k.removeprefix("sensor.") in names and "spill" not in k) == 1025
     assert {"spill_flow", "spill_valve_pos"} <= set(INSTRUMENT_UNITS)
     assert {"loop.hotwell_spill.mode", "spill_valve.manual_cmd"} <= set(keys)

@@ -60,9 +60,15 @@ _IDS: dict[str, int] = {
     # hotwell spill valve (appended)
     "sensor.spill_flow": 1026,
     "sensor.spill_valve_pos": 1027,
+    # solar field (appended; optional equipment)
+    "sensor.sunlight": 1028,
+    "sensor.solar_power": 1029,
+    "sensor.bus_load": 1030,
     # 2000-series: load process noise (plan M4).
     "load.vital": 2000,
     "load.nonvital": 2001,
+    # random clouds over the optional solar field.
+    "solar.cloud": 2002,
     # 3000-series: background-operator timing (plan M6).
     "operator": 3000,
     # 4000-series: reading errors of local indicators (hotwell.local, 2026-12-22).
