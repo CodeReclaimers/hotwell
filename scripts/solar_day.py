@@ -9,8 +9,8 @@ loss: the battery is disconnected suddenly while the generator holds 52 MW (less
   drum models. The operator does nothing.
 day: 24 h of the design load with noise, random clouds and one large scripted
   cloud at 13:00. The operator follows an hourly plan made at midnight from the
-  expected load and sun: battery target and governor reference are set together,
-  and NOP-03 trims frequency every 300 s. Fails (exit 1) on any trip, load shed
+  expected load and sun, with NOP-05 each hour, and NOP-03 trims frequency every
+  300 s. Fails (exit 1) on any trip, load shed
   or rejected action.
 """
 from __future__ import annotations
@@ -66,7 +66,7 @@ def run_day(fidelity: str = "two_state_1e", seed: int = 42, until_h: float = 24.
                   daily_load=tuple((float(h), float(m)) for h, m in LOAD_H))
     sim = Simulator(cfg, scenario=sc)
     sim.initialize_steady_state(sc.load_mw)
-    runner = ProcedureRunner(load_procedures())
+    runner = ProcedureRunner(load_procedures(options=sim.options))
     names = ("frequency", "drum_level", "drum_pressure", "hotwell_level", "mw_out",
              "battery_power", "battery_charge", "solar_power", "bus_load")
     lo, hi = dict.fromkeys(names, np.inf), dict.fromkeys(names, -np.inf)
@@ -76,15 +76,12 @@ def run_day(fidelity: str = "two_state_1e", seed: int = 42, until_h: float = 24.
     end = round(until_h * 3600 / sim.dt)
     hour, rows = -1, []
     for k in range(end):
-        act = {}
         if k % round(3600 / sim.dt) == 0:
             hour += 1
-            mw = round(float(target[hour]), 1)
-            act = {"battery.gen_target_mw": mw, "governor.load_ref_mw": mw}
+            runner.start("NOP-05", {"target_mw": round(float(target[hour]), 1)}, sim.t)
         elif k % round(300 / sim.dt) == 0:
             runner.start("NOP-03", {}, sim.t)
-        if not act:
-            act = runner.tick(sim.last_obs, sim.loop_state(), sim.t)
+        act = runner.tick(sim.last_obs, sim.loop_state(), sim.t)
         obs = sim.step(act or None)
         v = obs.values
         for n in names:

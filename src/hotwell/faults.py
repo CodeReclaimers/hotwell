@@ -18,6 +18,13 @@ Events (params; effect):
   actuator_slow      target fw_valve|throttle|firing, rate_factor > 0; slew limit * f
   firing_degrade     eta_factor > 0; combustion efficiency * f
   condenser_fouling  slope_factor > 0; load-dependent p_cond term * f
+Optional equipment (refused by a plant without it):
+  solar_degrade          output_factor > 0; solar field output * f, sunlight unchanged
+  battery_power_loss     power_factor > 0; greatest battery power * f
+  battery_capacity_loss  capacity_factor > 0; energy the battery holds * f. The charge
+                         reading (a fraction) does not jump; it then moves 1/f as fast
+  trip_battery           optional reason; the battery disconnects at once (not a factor
+                         fault: handled by the Simulator like trip_pump)
 All factor faults take optional ramp_s.
 
 A stuck actuator's position stays where it was; the controller's output keeps
@@ -40,7 +47,15 @@ FACTOR_FAULTS: dict[str, tuple[str, tuple[str, ...] | None, str]] = {
     "firing_degrade": ("eta_factor", None, "eta_factor"),
     "condenser_fouling": ("fouling_factor", None, "slope_factor"),
     "tube_leak": ("leak_design", None, "m_dot_design"),     # 0.4.0 M5b; >= 0 allowed
+    # optional equipment (OPTIONAL_FAULTS)
+    "solar_degrade": ("solar_factor", None, "output_factor"),
+    "battery_power_loss": ("battery_power_factor", None, "power_factor"),
+    "battery_capacity_loss": ("battery_capacity_factor", None, "capacity_factor"),
 }
+#: events that need optional equipment -> its config section
+OPTIONAL_FAULTS = {"solar_degrade": "solar", "battery_power_loss": "battery",
+                   "battery_capacity_loss": "battery", "trip_battery": "battery",
+                   "cloud": "solar"}
 STUCK_TARGETS = ("fw_valve", "throttle", "firing", "da_lcv", "makeup_valve")
 #: direct-command valves: sticking holds the command (no position state)
 DIRECT_VALVES = ("da_lcv", "makeup_valve")

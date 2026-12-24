@@ -16,7 +16,7 @@ from hotwell.faults import PLANT_FAULT_TYPES, check_plant_fault
 from hotwell.sensors import SENSOR_FAULT_KINDS, SensorFault, known_instruments
 
 EVENT_TYPES = {"trip_pump", "inhibit_start", "sensor_fault", "set_air_ingress",
-               "action", "set_load", "cloud"} | PLANT_FAULT_TYPES  # 0.4.0 M5
+               "action", "set_load", "cloud", "trip_battery"} | PLANT_FAULT_TYPES  # 0.4.0 M5
 
 
 @dataclass(frozen=True)

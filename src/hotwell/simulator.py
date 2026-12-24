@@ -35,7 +35,7 @@ from hotwell.components.pumps import (
 from hotwell.components.solar import SolarField
 from hotwell.control.loops import Commands, ControlSystem, GovernorParams
 from hotwell.control.pid import PIParams
-from hotwell.faults import PLANT_FAULT_TYPES, FaultDriver
+from hotwell.faults import OPTIONAL_FAULTS, PLANT_FAULT_TYPES, FaultDriver
 from hotwell.historian import Historian
 from hotwell.local import LocalIndicators, LocalReading
 from hotwell.plant import PUMP_NAMES, Aux, Discrete, Plant, load_config
@@ -87,7 +87,11 @@ class Simulator:
         self.t = 0.0
         self.y = self.plant.registry.initial_vector()
         self.disc = Discrete()
-        table = load_protection_table(protection_path)
+        #: optional equipment this plant has, by config section
+        self.options = {n for n, p in (("solar", self.plant.solar_params),
+                                       ("battery", self.plant.battery_params))
+                        if p is not None}
+        table = load_protection_table(protection_path, options=self.options)
         # separate transmitters: one per protection-channel condition, and the
         # speed pickup the governor reads
         separate = {c.signal for c in table.conditions if c.channel == "protection"}
@@ -99,8 +103,9 @@ class Simulator:
             if ev.type == "sensor_fault" and ev.params["target"] not in self.sensors.spec:
                 raise ValueError(f"{scenario.name}: sensor_fault: this plant has no "
                                  f"instrument {ev.params['target']!r}")
-            if ev.type == "cloud" and self.plant.solar_params is None:
-                raise ValueError(f"{scenario.name}: cloud: this plant has no solar field")
+            section = OPTIONAL_FAULTS.get(ev.type)
+            if section is not None and section not in self.options:
+                raise ValueError(f"{scenario.name}: {ev.type}: this plant has no {section}")
         self.solar = (SolarField(self.plant.solar_params, self.streams, DT)
                       if self.plant.solar_params is not None else None)
         self.solar_limit = float("inf")   # operator's limit [W]
@@ -109,9 +114,6 @@ class Simulator:
         if self.plant.battery_params is not None:
             self.battery = Battery(self.plant.battery_params, DT)
             self.battery_ctl = BatteryController(self.plant.battery_params, DT)
-        #: optional equipment this plant has, by config section
-        self.options = {n for n, c in (("solar", self.solar), ("battery", self.battery))
-                        if c is not None}
         self.start_hour = scenario.start_hour if scenario is not None else 0.0
         self.load_driver = LoadDriver(self.plant.loads,
                                       cfg["loads"].get("noise"), self.streams, DT)
@@ -334,6 +336,8 @@ class Simulator:
             elif ev.type == "set_load":
                 self.load_driver.set_load(p["target"], float(p["p0"]),
                                           float(p.get("ramp_s", 0.0)))
+            elif ev.type == "trip_battery":
+                self._trip_battery(p.get("reason", "scenario"))
             elif ev.type == "cloud":
                 self.solar.add_cloud(float(p["depth"]), float(p["ramp_s"]),
                                      float(p["duration_s"]))
@@ -343,6 +347,13 @@ class Simulator:
                 self.fault_driver.apply(ev.type, p, self.t,
                                         {"da_lcv": self.commands.lcv_x,
                                          "makeup_valve": self.commands.mu_x})
+
+    def _trip_battery(self, reason: str) -> None:
+        if self.disc.battery_connected:
+            self.battery.trip()
+            self.disc.p_battery = 0.0
+            self.disc.battery_connected = False
+            self.engine.record_external_trip(self.t, f"BATTERY_TRIP:{reason}")
 
     def _trip_pump(self, pump: str, reason: str) -> None:
         if self.disc.pump_modes[pump] in (MODE_STARTING, MODE_RUNNING):
@@ -521,11 +532,14 @@ class Simulator:
         self.load_driver.advance(self.t)
         if self.solar is not None:
             self.solar.advance((self.start_hour + (self.t + self.dt) / 3600.0) % 24.0,
-                               self.solar_limit if self.disc.solar_connected else 0.0)
+                               self.solar_limit if self.disc.solar_connected else 0.0,
+                               self.disc.solar_factor)
             self.disc.p_solar = self.solar.power
         if self.battery is not None:     # its controller reads the previous observation
             v = self.last_obs.values
             cmd = self.battery_ctl.command(v["mw_out"], v["battery_power"])
+            self.battery.set_health(self.disc.battery_power_factor,
+                                    self.disc.battery_capacity_factor)
             self.battery.step(cmd if self.disc.battery_connected else 0.0)
             self.disc.p_battery = self.battery.power
         self.fault_driver.advance(self.t)
@@ -599,6 +613,9 @@ class Simulator:
             out[f"{name}.mode"] = pi.mode
             out[f"{name}.setpoint"] = pi.sp
             out[f"{name}.output"] = pi.output
+        if self.battery_ctl is not None:
+            out["battery.mode"] = self.battery_ctl.mode
+            out["battery.gen_target_mw"] = self.battery_ctl.target / 1e6
         return out
 
     @property

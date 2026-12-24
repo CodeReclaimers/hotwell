@@ -90,3 +90,17 @@ conditions:
   # cond_pressure instrument range (0-20 kPa), so the trip stays observable.
   - {id: COND_P_HIHI,   signal: cond_pressure, op: gt, setpoint: 18.0e+3, delay: 5.0,
      latching: true,  actions: [turbine_trip], label: ["COND PRESS", "HIGH HIGH"]}
+
+# Conditions of optional equipment, by config section; in force only when that
+# section is enabled, after the conditions above.
+optional:
+  solar:
+    # 34 MW: below the 36 MW lowest load the plant is tested at, so it does not
+    # come and go while the generator sits at 36 MW.
+    - {id: GEN_LO,      signal: mw_out, op: lt, setpoint: 34.0e+6, delay: 30.0,
+       latching: false, actions: [alarm], label: ["GENERATOR", "LOW OUTPUT"]}
+  battery:
+    - {id: BATT_LO,     signal: battery_charge, op: lt, setpoint: 0.15, delay: 10.0,
+       latching: false, actions: [alarm], label: ["BATTERY", "LOW CHARGE"]}
+    - {id: BATT_HI,     signal: battery_charge, op: gt, setpoint: 0.85, delay: 10.0,
+       latching: false, actions: [alarm], label: ["BATTERY", "HIGH CHARGE"]}

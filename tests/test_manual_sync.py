@@ -11,14 +11,14 @@ import re
 import sys
 from pathlib import Path
 
-from hotwell.actions import ACTION_SCHEMA
+from hotwell.actions import ACTION_SCHEMA, OPTIONAL_ACTIONS
 from hotwell.faults import PLANT_FAULT_TYPES
 from hotwell.local import LOCAL_SPEC
 from hotwell.plant import load_config
 from hotwell.procedures import load_procedures
 from hotwell.protection.tables import load_protection_table
 from hotwell.scenario import EVENT_TYPES
-from hotwell.sensors import OBSERVATION_SPEC
+from hotwell.sensors import OBSERVATION_SPEC, OPTIONAL_INSTRUMENTS
 from hotwell.simulator import Simulator
 from hotwell.units import INSTRUMENT_UNITS
 
@@ -46,6 +46,12 @@ def _known_names() -> set[str]:
     names |= {"Simulator.read_local", "Aux"}
     names |= set(sim._indications())
     names |= set(load_procedures())
+    # optional equipment (chapter 09)
+    names |= {s.name for specs in OPTIONAL_INSTRUMENTS.values() for s in specs}
+    names |= {a.key for specs in OPTIONAL_ACTIONS.values() for a in specs}
+    names |= {c.id for c in load_protection_table(options=OPTIONAL_ACTIONS).conditions}
+    names |= set(load_procedures(options=OPTIONAL_ACTIONS))
+    names |= {"solar_connected", "battery_connected", "<target_mw>"}
     names |= {"cp1", "cp2", "fp1", "fp2", "<from>", "<to>"}            # pump names, params
     names |= {"CP1_TRIP:overload", "MANUAL_MFT", "MANUAL_TURBINE_TRIP"}  # first-out labels
     return names
@@ -66,6 +72,17 @@ def test_every_window_has_an_alarm_response_section_and_vice_versa():
           f"stray {sorted(sections - ids)}; arp blocks missing {sorted(ids - blocks)}")
     assert sections == ids
     assert blocks == ids
+
+
+def test_optional_windows_and_procedures_are_in_chapter_09_only():
+    texts = _texts()
+    ch = texts.pop("09-solar-and-battery.md")
+    ids = ({c.id for c in load_protection_table(options=OPTIONAL_ACTIONS).conditions}
+           - {c.id for c in load_protection_table().conditions})
+    assert ids and all(re.search(rf"^### {i}$", ch, re.M) for i in ids), ids
+    for pid in set(load_procedures(options=OPTIONAL_ACTIONS)) - set(load_procedures()):
+        assert f"### {pid} —" in ch
+        assert all(f"### {pid} —" not in t for t in texts.values())
 
 
 def test_every_procedure_is_rendered():

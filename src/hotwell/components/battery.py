@@ -73,6 +73,8 @@ class Battery:
     def __init__(self, p: BatteryParams, dt: float) -> None:
         self.p, self.dt = p, dt
         self._e_full = p.energy_mwh * J_PER_MWH
+        self._e_rated = self._e_full
+        self.p_max = p.p_max              # [W], lower with a fault
         self._k = 1.0 - exp(-dt / p.tau)
         self.reset()
 
@@ -84,12 +86,20 @@ class Battery:
     def charge(self) -> float:
         return self.energy / self._e_full
 
+    def set_health(self, power_factor: float, capacity_factor: float) -> None:
+        """Faults: less power, or less energy held at the same charge fraction."""
+        self.p_max = self.p.p_max * power_factor
+        full = self._e_rated * capacity_factor
+        if full != self._e_full:
+            self.energy *= full / self._e_full
+            self._e_full = full
+
     def limits(self) -> tuple[float, float]:
         """(most negative, most positive) bus power available now [W]."""
         p, c = self.p, self.charge
         down = min(1.0, max(0.0, (p.charge_max - c) / p.fade))
         up = min(1.0, max(0.0, (c - p.charge_min) / p.fade))
-        return -p.p_max * down, p.p_max * up
+        return -self.p_max * down, self.p_max * up
 
     def step(self, command: float) -> None:
         lo, hi = self.limits()

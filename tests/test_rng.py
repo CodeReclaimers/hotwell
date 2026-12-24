@@ -25,6 +25,9 @@ PINNED_IDS = {
     "sensor.cp1_npsh_margin": 1024, "sensor.cp2_npsh_margin": 1025,
     "load.vital": 2000, "load.nonvital": 2001,
     "operator": 3000,
+    "sensor.spill_flow": 1026, "sensor.spill_valve_pos": 1027,
+    "sensor.sunlight": 1028, "sensor.solar_power": 1029, "sensor.bus_load": 1030,
+    "sensor.battery_power": 1031, "sensor.battery_charge": 1032, "solar.cloud": 2002,
     "local.drum_glass": 4000, "local.hotwell_glass": 4001, "local.da_glass": 4002,
 }
 

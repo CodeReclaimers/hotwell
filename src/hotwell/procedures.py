@@ -55,6 +55,9 @@ _TEMPLATE = re.compile(r"\{(\w+)\}")
 def _fill(obj, params: dict):
     """Recursively substitute {name} in strings (keys and values)."""
     if isinstance(obj, str):
+        whole = _TEMPLATE.fullmatch(obj)     # "{name}" alone keeps the value's type
+        if whole and whole.group(1) in params:
+            return params[whole.group(1)]
         return _TEMPLATE.sub(lambda m: str(params[m.group(1)]) if m.group(1) in params
                              else m.group(0), obj)
     if isinstance(obj, dict):
@@ -143,11 +146,15 @@ def load_procedure(path: data.Resource) -> Procedure:
     return proc
 
 
-def load_procedures(paths=None) -> dict[str, Procedure]:
-    """All packaged procedures (or the given paths), keyed by id."""
+def load_procedures(paths=None, options=()) -> dict[str, Procedure]:
+    """All packaged procedures (or the given paths), keyed by id. options: config
+    sections of optional equipment whose procedures to add (`Simulator.options`)."""
     if paths is None:
         paths = [p for _, p in sorted(data.builtin_procedures().items())]
     procs = [load_procedure(p) for p in paths]
+    if options:
+        extra = [load_procedure(p) for _, p in sorted(data.builtin_procedures(True).items())]
+        procs += [p for p in extra if p.raw["section"] in options]
     return {p.id: p for p in procs}
 
 

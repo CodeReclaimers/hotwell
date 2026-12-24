@@ -41,9 +41,12 @@ def builtin_scenarios() -> dict[str, Traversable]:
             if p.name.endswith(".yaml")}
 
 
-def builtin_procedures() -> dict[str, Traversable]:
-    """Operating procedures shipped with the package (0.4.0 M6), keyed by stem."""
+def builtin_procedures(optional: bool = False) -> dict[str, Traversable]:
+    """Operating procedures shipped with the package (0.4.0 M6), keyed by stem.
+    optional=True: those of optional equipment instead."""
     root = files(__name__) / "procedures"
+    if optional:
+        root = root / "optional"
     return {p.name[: -len(".yaml")]: p
             for p in sorted(root.iterdir(), key=lambda p: p.name)
             if p.name.endswith(".yaml")}

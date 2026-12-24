@@ -135,8 +135,9 @@ class SolarField:
     def add_cloud(self, depth: float, ramp_s: float, duration_s: float) -> None:
         self.clouds.append(_Cloud(depth, round(ramp_s / self.dt), round(duration_s / self.dt)))
 
-    def advance(self, hour: float, limit: float) -> None:
-        """One step to clock time `hour`; limit [W], 0 when disconnected."""
+    def advance(self, hour: float, limit: float, factor: float = 1.0) -> None:
+        """One step to clock time `hour`; limit [W], 0 when disconnected; factor < 1:
+        part of the field is lost."""
         self._u = self._a * self._u + self._b * float(self._gen.normal())
         c = self._random_factor()
         for cl in self.clouds:
@@ -146,7 +147,7 @@ class SolarField:
         self.cloud = c
         self.cloud_field = c + self._af * (self.cloud_field - c)
         self._light(hour)
-        target = min(self.available, limit)
+        target = min(self.available * factor, limit)
         step = self.p.rate * self.p.p_rated * self.dt
         self.power += max(-step, min(step, target - self.power))
 

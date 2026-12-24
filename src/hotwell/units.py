@@ -68,7 +68,14 @@ INSTRUMENT_UNITS: dict[str, Customary] = {
     "spill_flow": KLB_HR, "spill_valve_pos": PERCENT,
 }
 
+W_PER_M2 = Customary("W/m2", 1.0, 0.0, 0)
+#: the same for instruments of optional equipment
+OPTIONAL_INSTRUMENT_UNITS: dict[str, Customary] = {
+    "sunlight": W_PER_M2, "solar_power": MW, "bus_load": MW,
+    "battery_power": MW, "battery_charge": PERCENT,
+}
+
 
 def fmt(name: str, si: float) -> str:
     """Customary rendering of an SI value of instrument `name`."""
-    return INSTRUMENT_UNITS[name].fmt(si)
+    return (INSTRUMENT_UNITS.get(name) or OPTIONAL_INSTRUMENT_UNITS[name]).fmt(si)

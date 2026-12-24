@@ -85,13 +85,18 @@ def _parse_label(cid: str, raw_label) -> tuple[str, ...]:
     return lines
 
 
-def load_protection_table(path: str | Path | None = None) -> ProtectionTable:
-    """Parse and validate the YAML table (defaults to the packaged table)."""
+def load_protection_table(path: str | Path | None = None, options=()) -> ProtectionTable:
+    """Parse and validate the YAML table (defaults to the packaged table).
+    options: config sections of optional equipment whose conditions to add."""
     src = data.protection_table_path() if path is None else path
     raw = yaml.safe_load(data.read_text(src))
     conds = []
     seen: set[str] = set()
-    for row in raw["conditions"]:
+    rows = list(raw["conditions"])
+    for section, extra in (raw.get("optional") or {}).items():
+        if section in options:
+            rows += extra
+    for row in rows:
         cid = row["id"]
         if cid in seen:
             raise ValueError(f"duplicate condition id: {cid}")

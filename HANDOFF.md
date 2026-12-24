@@ -414,6 +414,20 @@ Recorded 2026-11-29 (0.4.1), not pursued:
 - **Other trips still read the panel instrument**, so one transmitter fault can
   blind them or cause a spurious trip: the four NPSH trips and COND_P_HIHI. The `channel` mechanism covers them with a YAML change
   each. Each such change alters runs with a fault on that instrument.
+- **Optional solar field and battery** (Alan, 2026-12-24; off in the standard plant).
+  Design, sizes and limits: `docs/design/solar-battery-stage1.md`; operation: manual 09.
+  - What they add is listed apart from the standard plant, so its hashes do not change:
+    `sensors.OPTIONAL_INSTRUMENTS` (`observation_spec(cfg)` gives a plant's full list),
+    `actions.OPTIONAL_ACTIONS`, the `optional:` part of `protection.yaml`,
+    `data/procedures/optional/`, `units.OPTIONAL_INSTRUMENT_UNITS`,
+    `faults.OPTIONAL_FAULTS`. `Simulator.options` names what a plant has;
+    `load_protection_table` and `load_procedures` take it as `options`.
+  - Streams: `sensor.sunlight`, `solar_power`, `bus_load`, `battery_power`,
+    `battery_charge` 1028-1032; `solar.cloud` 2002.
+  - `mw_out` is the generator output. With the option on it differs from the load,
+    which is `bus_load`; a scenario's `load_mw` is the load on the bus.
+  - Losing the battery while it discharges more than about 12 MW sheds load.
+  - Not built: the battery carrying the bus after a turbine trip (stage 2).
 - **A master fuel trip does not trip the turbine** (review item V06b). The
   turbine keeps running on the steam stored in the drum until one of its own
   trips acts. Many real units trip the turbine as well. Here that would open the

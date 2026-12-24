@@ -22,12 +22,12 @@ from pathlib import Path
 
 from hotwell import steam_properties as sp
 from hotwell import units as U
-from hotwell.actions import ACTION_SCHEMA
+from hotwell.actions import ACTION_SCHEMA, OPTIONAL_ACTIONS
 from hotwell.local import LOCAL_SPEC
 from hotwell.plant import load_config
 from hotwell.procedures import load_procedures
 from hotwell.protection.tables import load_protection_table
-from hotwell.sensors import OBSERVATION_SPEC
+from hotwell.sensors import OBSERVATION_SPEC, OPTIONAL_INSTRUMENTS
 from hotwell.simulator import Simulator
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -151,10 +151,32 @@ def block_equipment() -> str:
     return _table(["Equipment", "Data (baseline config)"], rows)
 
 
-def block_instruments() -> str:
+#: optional equipment (config sections) and everything it brings, chapter 09
+OPTIONS = ("solar", "battery")
+ALL_SPECS = OBSERVATION_SPEC + tuple(s for o in OPTIONS for s in OPTIONAL_INSTRUMENTS[o])
+ALL_UNITS = {**U.INSTRUMENT_UNITS, **U.OPTIONAL_INSTRUMENT_UNITS}
+
+
+def block_opt_equipment() -> str:
+    cfg = load_config()
+    s, b = cfg["solar"], cfg["battery"]
+    return _table(["Equipment", "Data (baseline config)"], [
+        ["Solar field", f"{s['p_rated'] / 1e6:.0f} MW at {s['g_rated']:.0f} W/m² on level "
+         f"ground; latitude {s['latitude_deg']:g}°, day {s['day_of_year']} of the year; "
+         f"a cloud takes about {s['tau_field']:.0f} s to cross it; output changes at most "
+         f"{s['rate'] * s['p_rated'] / 1e6:.1f} MW per second"],
+        ["Battery", f"{b['p_max'] / 1e6:.0f} MW charging or discharging; "
+         f"{b['energy_mwh']:.0f} MWh, used between {b['charge_min']:.0%} and "
+         f"{b['charge_max']:.0%} charge; {1 - b['efficiency']:.0%} lost each way; power "
+         f"fades out over the last {b['fade']:.0%} before a limit"],
+        ["Battery controller", f"generator target and manual power move at "
+         f"{b['ramp'] * 60 / 1e6:.0f} MW per minute"]])
+
+
+def block_instruments(specs=OBSERVATION_SPEC) -> str:
     rows = []
-    for s in OBSERVATION_SPEC:
-        cu = U.INSTRUMENT_UNITS[s.name]
+    for s in specs:
+        cu = ALL_UNITS[s.name]
         lo, hi = cu.convert(s.lo), cu.convert(s.hi)
         rows.append([f"`{s.name}`", s.description, s.units,
                      f"{_si(s.lo, s.units)} … {_si(s.hi, s.units)}",
@@ -177,9 +199,9 @@ def block_local() -> str:
                    "Resolution", "Reading error (1 sigma)"], rows)
 
 
-def block_actions() -> str:
+def block_actions(schema=ACTION_SCHEMA) -> str:
     rows = []
-    for a in ACTION_SCHEMA:
+    for a in schema:
         b = "" if a.lo is None else f"{_g(a.lo)} … {_g(a.hi)}"
         rows.append([f"`{a.key}`", a.kind, b, a.description, a.validity])
     return _table(["Action", "Type", "Bounds", "Effect", "Accepted when"], rows)
@@ -238,9 +260,9 @@ def _actions_text(c) -> str:
 def _cond_text(c) -> str:
     sig = c.signal
     op = {"lt": "<", "gt": ">"}[c.op]
-    unit = next(s.units for s in OBSERVATION_SPEC if s.name == sig)
+    unit = next(s.units for s in ALL_SPECS if s.name == sig)
     si = _si(c.setpoint, unit)
-    cu = U.INSTRUMENT_UNITS[sig]
+    cu = ALL_UNITS[sig]
     cust = cu.fmt(c.setpoint)
     if cu.unit == unit:
         return f"`{sig}` {op} {si}"
@@ -255,10 +277,14 @@ _CHANNEL_WORDS = {"sensed": "the instrument", "protection": "trip transmitter",
                   "process": "process (self-acting)"}
 
 
-def block_protection() -> str:
-    t = load_protection_table()
+def _optional_conditions() -> list:
+    base = {c.id for c in load_protection_table().conditions}
+    return [c for c in load_protection_table(options=OPTIONS).conditions if c.id not in base]
+
+
+def block_protection(conditions=None) -> str:
     rows = []
-    for c in t.conditions:
+    for c in load_protection_table().conditions if conditions is None else conditions:
         acts = _actions_text(c)
         extra = f"; reseats {c.reseat / 1e6:.2f} MPa" if c.reseat else ""
         rows.append([f"`{c.id}`", " / ".join(c.label), _cond_text(c),
@@ -301,15 +327,20 @@ def _step_md(n: str, s: dict) -> list[str]:
     return out
 
 
-def block_procedures() -> str:
+def _optional_procedures() -> dict:
+    base = load_procedures()
+    return {k: v for k, v in load_procedures(options=OPTIONS).items() if k not in base}
+
+
+def block_procedures(procedures=None) -> str:
     out = []
-    for pid, proc in sorted(load_procedures().items()):
+    for pid, proc in sorted((load_procedures() if procedures is None else procedures).items()):
         names = {k: f"<{k}>" for k in proc.params}
         d = proc.filled(names)
         out.append(f"### {pid} — {d['title']}\n")
         out.append(d.get("purpose", "").strip() + "\n")
         if proc.params:
-            out.append("Parameters: " + ", ".join(f"`<{k}>` (e.g. `{v}`)"
+            out.append("Parameters: " + ", ".join(f"`<{k}>` (e.g. {f'`{v}`' if isinstance(v, str) else v})"
                                                    for k, v in proc.params.items()) + ".\n")
         if d.get("applies_when"):
             out.append("**Applies when:** " + "; ".join(_cond_md(c) for c in d["applies_when"])
@@ -347,6 +378,11 @@ BLOCKS = {
     "instruments": block_instruments, "local": block_local, "actions": block_actions,
     "loops": block_loops,
     "protection": block_protection, "procedures": block_procedures,
+    "opt_equipment": block_opt_equipment,
+    "opt_instruments": lambda: block_instruments(ALL_SPECS[len(OBSERVATION_SPEC):]),
+    "opt_actions": lambda: block_actions([a for o in OPTIONS for a in OPTIONAL_ACTIONS[o]]),
+    "opt_protection": lambda: block_protection(_optional_conditions()),
+    "opt_procedures": lambda: block_procedures(_optional_procedures()),
 }
 
 

@@ -1,0 +1,35 @@
+# For a plant with the optional battery. The battery holds the generator at the
+# target, so the governor's load reference must follow it or the frequency
+# settles off 60 Hz. The moves are 2 MW every 30 s; the battery controller moves
+# its own target at 6 MW per minute.
+section: battery
+id: NOP-05
+title: Move the generator to {target_mw} MW with the battery in automatic
+purpose: >-
+  Change how much the battery charges or discharges by moving the generator
+  output, as the plan for the day requires.
+params: {target_mw: 50.0}
+applies_when:
+  - {indication: breaker_closed, eq: true}
+  - {indication: battery_connected, eq: true}
+steps:
+  - id: set_target
+    text: Set the new generator target. The battery takes up the difference to the load.
+    do: {battery.gen_target_mw: "{target_mw}"}
+  - id: follow
+    text: Move the governor load reference with it, keeping frequency near 60 Hz.
+    trim: {signal: frequency, target: 60.0, deadband: 0.02, key: governor.load_ref_mw,
+           base: load_ref_mw, gain: 20.0, max_step: 2.0, settle_s: 30.0, max_moves: 30}
+  - id: check_charge
+    text: Confirm the battery is not close to empty or full.
+    hold: 60.0
+    check:
+      - {signal: battery_charge, op: gt, value: 0.15}
+      - {signal: battery_charge, op: lt, value: 0.85}
+    on_fail: {goto: replan}
+contingencies:
+  replan:
+    text: >-
+      The battery is close to a limit and will soon stop helping. Choose a target
+      nearer the load minus the solar power.
+    outcome: replan

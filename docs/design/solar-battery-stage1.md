@@ -113,10 +113,11 @@ solar limit, connect/disconnect for each.
 - `mw_out` stays **generator** output. Today that equals the load; with this
   option it does not, hence the bus load instrument.
 - New alarms: battery charge low and high, and generator output low.
-  The last is proposed at 34 MW: at 36 MW it would come and go whenever the load
+  The last is at 34 MW: at 36 MW it would come and go whenever the load
   sits at the tested minimum.
-- Proposed faults: loss of part of the solar field, reduced battery power,
-  reduced battery capacity, battery trip. The existing instrument faults apply
+- Faults: loss of part of the solar field (`solar_degrade`), reduced battery
+  power (`battery_power_loss`), reduced battery capacity (`battery_capacity_loss`),
+  battery trip (`trip_battery`). The existing instrument faults apply
   to the new instruments.
 
 ## Keeping existing results unchanged

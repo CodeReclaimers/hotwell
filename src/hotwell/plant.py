@@ -63,6 +63,9 @@ class Discrete:
     solar_connected: bool = True
     p_battery: float = 0.0       # [W] optional battery, + = discharging, same rule
     battery_connected: bool = True
+    solar_factor: float = 1.0            # faults of the optional equipment, 1.0 = healthy
+    battery_power_factor: float = 1.0
+    battery_capacity_factor: float = 1.0
     plant_dead: bool = False
     air_ingress: float = 0.0  # Pa added to condenser pressure (scenario hook)
     # 0.4.0 M5 hidden physical faults (hotwell.faults); 1.0 = healthy.
