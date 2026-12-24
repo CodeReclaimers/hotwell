@@ -94,6 +94,27 @@ OBSERVATION_SPEC: tuple[InstrumentSpec, ...] = (
     InstrumentSpec("spill_valve_pos", "-", 0.0, 1.0, 0.005, "spill valve position"),
 )
 
+#: Instruments that come with optional equipment: config section -> its
+#: instruments, present only when that section has `enabled: true`. Always after
+#: OBSERVATION_SPEC and in this order. OBSERVATION_SPEC stays the list of the
+#: plant without options, so runs without them keep their hashes.
+OPTIONAL_INSTRUMENTS: dict[str, tuple[InstrumentSpec, ...]] = {}
+
+
+def observation_spec(cfg: dict) -> tuple[InstrumentSpec, ...]:
+    """The instruments of the plant this configuration describes, in order."""
+    out = OBSERVATION_SPEC
+    for section, specs in OPTIONAL_INSTRUMENTS.items():
+        if (cfg.get(section) or {}).get("enabled", False):
+            out += specs
+    return out
+
+
+def known_instruments() -> set[str]:
+    """Every instrument name some configuration can have."""
+    return {s.name for specs in (OBSERVATION_SPEC, *OPTIONAL_INSTRUMENTS.values())
+            for s in specs}
+
 
 #: kind -> required parameter names (scenario validation).
 SENSOR_FAULT_KINDS: dict[str, tuple[str, ...]] = {
@@ -158,15 +179,18 @@ def observation_bytes(obs: Observation) -> bytes:
 
     Feeds `Simulator.observation_hash`; public so external consumers (the
     bench repo's dump exporter) can hash what they export the same way.
-    Encoding: the sensed values as float64 in `OBSERVATION_SPEC` order, then
+    Encoding: the sensed values as float64 in `OBSERVATION_SPEC` order,
+    followed by those of any `OPTIONAL_INSTRUMENTS` present, in that order, then
     each indication in sorted-key order as ``key=value\\0`` with bools as
     ``1``/``0`` and strings as UTF-8, then the separator ``#``, then each
     non-clear alarm in the order given (protection-table order) as
     ``id=state\\0``. That includes the acknowledgement state. `plant_dead` is
     not included.
     """
-    out = np.array([obs.values[s.name] for s in OBSERVATION_SPEC],
-                   dtype=np.float64).tobytes()
+    vals = [obs.values[s.name] for s in OBSERVATION_SPEC]
+    for specs in OPTIONAL_INSTRUMENTS.values():
+        vals += [obs.values[s.name] for s in specs if s.name in obs.values]
+    out = np.array(vals, dtype=np.float64).tobytes()
     parts = [out]
     for k in sorted(obs.indications):
         v = obs.indications[k]
@@ -186,9 +210,10 @@ class SensorBank:
     BLOCK = 4096
 
     def __init__(self, noise: dict | None = None, streams=None,
-                 dt: float = 0.05, protected: tuple[str, ...] = ()) -> None:
-        self.spec = {s.name: s for s in OBSERVATION_SPEC}
-        self.names = [s.name for s in OBSERVATION_SPEC]
+                 dt: float = 0.05, protected: tuple[str, ...] = (),
+                 spec: tuple[InstrumentSpec, ...] = OBSERVATION_SPEC) -> None:
+        self.spec = {s.name: s for s in spec}
+        self.names = [s.name for s in spec]
         self.faults: dict[str, SensorFault] = {}
         self._last: dict[str, float] = {}
         self._lag: dict[str, float] = {}
@@ -210,7 +235,7 @@ class SensorBank:
         self._buf = np.empty((len(self.names), 0))
         self._j = 0
         self._u: np.ndarray | None = None       # unit AR(1) state, None before 1st draw
-        #: this step's raw standard-normal draws, in OBSERVATION_SPEC order
+        #: this step's raw standard-normal draws, in `names` order
         #: (None until the first noisy sample). Exposed for the I2 twin test.
         self.last_draws: np.ndarray | None = None
         unknown = set(protected) - set(self.spec)

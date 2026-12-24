@@ -44,11 +44,10 @@ import yaml
 
 from hotwell import data
 from hotwell.actions import check_schema
-from hotwell.sensors import OBSERVATION_SPEC
+from hotwell.sensors import known_instruments
 
 _OPS = {"lt": lambda a, b: a < b, "gt": lambda a, b: a > b,
         "le": lambda a, b: a <= b, "ge": lambda a, b: a >= b}
-_INSTRUMENTS = {s.name for s in OBSERVATION_SPEC}
 _KINDS = ("do", "hold", "trim", "ack_active")
 _TEMPLATE = re.compile(r"\{(\w+)\}")
 
@@ -67,7 +66,7 @@ def _fill(obj, params: dict):
 
 def _check_cond(where: str, c: dict) -> None:
     if "signal" in c:
-        if c["signal"] not in _INSTRUMENTS:
+        if c["signal"] not in known_instruments():
             raise ValueError(f"{where}: unknown instrument {c['signal']!r}")
         if c.get("op") not in _OPS or not isinstance(c.get("value"), (int, float)):
             raise ValueError(f"{where}: signal condition needs op in {sorted(_OPS)} and value")
@@ -122,7 +121,7 @@ def validate(proc: Procedure, params: dict | None = None) -> None:
                 if k not in t:
                     raise ValueError(f"{ctx}: trim missing {k!r}")
             reason = check_schema(t["key"], 1.0)   # the key must be a float action
-            if reason or t["signal"] not in _INSTRUMENTS:
+            if reason or t["signal"] not in known_instruments():
                 raise ValueError(f"{ctx}: trim key/signal invalid: {reason or t['signal']}")
 
     ids = set()

@@ -12,9 +12,7 @@ import yaml
 
 from hotwell import data
 from hotwell.faults import PLANT_FAULT_TYPES, check_plant_fault
-from hotwell.sensors import OBSERVATION_SPEC, SENSOR_FAULT_KINDS, SensorFault
-
-_INSTRUMENTS = {s.name for s in OBSERVATION_SPEC}
+from hotwell.sensors import SENSOR_FAULT_KINDS, SensorFault, known_instruments
 
 EVENT_TYPES = {"trip_pump", "inhibit_start", "sensor_fault", "set_air_ingress",
                "action", "set_load"} | PLANT_FAULT_TYPES  # 0.4.0 M5
@@ -38,9 +36,10 @@ class Scenario:
 
 
 def _check_sensor_fault(scenario: str, p: dict) -> None:
-    """Fail at load time, not mid-run, on a malformed sensor_fault (0.4.0)."""
+    """Fail at load time, not mid-run, on a malformed sensor_fault (0.4.0).
+    Whether this plant has the instrument is checked by the Simulator."""
     where = f"{scenario}: sensor_fault"
-    if p.get("target") not in _INSTRUMENTS:
+    if p.get("target") not in known_instruments():
         raise ValueError(f"{where}: unknown target instrument {p.get('target')!r}")
     kind = p.get("kind")
     if kind not in SENSOR_FAULT_KINDS:

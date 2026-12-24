@@ -47,6 +47,7 @@ from hotwell.sensors import (
     SensorBank,
     SensorFault,
     observation_bytes,
+    observation_spec,
 )
 
 DT = 0.05  # s — fixed step, locked decision
@@ -90,7 +91,12 @@ class Simulator:
         separate = {c.signal for c in table.conditions if c.channel == "protection"}
         self.sensors = SensorBank(
             cfg.get("sensors", {}).get("noise"), self.streams, DT,
-            protected=tuple(sorted(separate | {"frequency"})))
+            protected=tuple(sorted(separate | {"frequency"})),
+            spec=observation_spec(cfg))
+        for ev in scenario.events if scenario is not None else ():
+            if ev.type == "sensor_fault" and ev.params["target"] not in self.sensors.spec:
+                raise ValueError(f"{scenario.name}: sensor_fault: this plant has no "
+                                 f"instrument {ev.params['target']!r}")
         self.load_driver = LoadDriver(self.plant.loads,
                                       cfg["loads"].get("noise"), self.streams, DT)
         self.fault_driver = FaultDriver(self.disc, DT)
