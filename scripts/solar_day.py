@@ -3,6 +3,7 @@
 
     python scripts/solar_day.py loss [-j N]          # under a minute
     python scripts/solar_day.py day [--fidelity F] [--seed N] [--until-h H]
+           [--plan 0:45,16:50,18:55,22:48] [--start-charge C] [--clouds D] [--plot FILE.png]
 
 loss: the battery is disconnected suddenly while the generator holds 52 MW (less if
   the load would pass the 66 MW design peak), at several battery powers, in both
@@ -11,7 +12,8 @@ day: 24 h of the design load with noise, random clouds and one large scripted
   cloud at 13:00. The operator follows an hourly plan made at midnight from the
   expected load and sun, with NOP-05 each hour, and NOP-03 trims frequency every
   300 s. Fails (exit 1) on any trip, load shed
-  or rejected action.
+  or rejected action. --plan replaces the operator's plan: generator MW from each
+  hour on. Takes 5 to 6 minutes.
 """
 from __future__ import annotations
 
@@ -57,9 +59,13 @@ def make_plan(cfg: dict) -> tuple[np.ndarray, float]:
 
 
 def run_day(fidelity: str = "two_state_1e", seed: int = 42, until_h: float = 24.0,
-            progress: bool = False) -> dict:
-    cfg = config(fidelity, True, 0.6)
-    target, cfg["battery"]["charge_init"] = make_plan(cfg)
+            progress: bool = False, plan: list[tuple[float, float]] | None = None,
+            start_charge: float | None = None, clouds: float = 0.6) -> dict:
+    cfg = config(fidelity, True, clouds)
+    hourly, charge = make_plan(cfg)
+    cfg["battery"]["charge_init"] = charge if start_charge is None else start_charge
+    plan = plan or [(h, float(mw)) for h, mw in enumerate(hourly)]
+    starts = {round(h * 3600 / 0.05): round(mw, 1) for h, mw in plan}
     cloud = ScenarioEvent(13 * 3600.0, "cloud", {"depth": 0.9, "ramp_s": 60.0,
                                                  "duration_s": 1800.0})
     sc = Scenario("solar_day", seed, float(LOAD_H[0][1]), "islanded", (cloud,), 86400.0,
@@ -74,11 +80,11 @@ def run_day(fidelity: str = "two_state_1e", seed: int = 42, until_h: float = 24.
     shed = False
     wall = time.perf_counter()
     end = round(until_h * 3600 / sim.dt)
-    hour, rows = -1, []
+    target, rows, trace = float("nan"), [], []
     for k in range(end):
-        if k % round(3600 / sim.dt) == 0:
-            hour += 1
-            runner.start("NOP-05", {"target_mw": round(float(target[hour]), 1)}, sim.t)
+        if k in starts:
+            target = starts[k]
+            runner.start("NOP-05", {"target_mw": target}, sim.t)
         elif k % round(300 / sim.dt) == 0:
             runner.start("NOP-03", {}, sim.t)
         act = runner.tick(sim.last_obs, sim.loop_state(), sim.t)
@@ -91,10 +97,12 @@ def run_day(fidelity: str = "two_state_1e", seed: int = 42, until_h: float = 24.
         shed |= not sim.disc.nonvital_connected
         if obs.plant_dead or obs.envelope_exit:
             break
+        if k % round(10 / sim.dt) == 0:
+            trace.append((sim.t / 3600, target, *(v[n] for n in names)))
         if (k + 1) % round(3600 / sim.dt) == 0:
-            rows.append((sim.t / 3600, target[hour], *(v[n] for n in names)))
+            rows.append((sim.t / 3600, target, *(v[n] for n in names)))
             if progress:
-                print(f"{sim.t / 3600:5.1f} h  plan {target[hour]:5.1f}  gen "
+                print(f"{sim.t / 3600:5.1f} h  plan {target:5.1f}  gen "
                       f"{v['mw_out'] / 1e6:5.1f}  load {v['bus_load'] / 1e6:5.1f}  solar "
                       f"{v['solar_power'] / 1e6:5.1f}  battery {v['battery_power'] / 1e6:+6.1f} MW"
                       f"  charge {v['battery_charge']:.2f}  f {v['frequency']:.2f} Hz  "
@@ -102,6 +110,7 @@ def run_day(fidelity: str = "two_state_1e", seed: int = 42, until_h: float = 24.
     return {"fidelity": fidelity, "t_end": sim.t, "lo": lo, "hi": hi, "alarms": alarms,
             "shed": shed, "tripped": sim.disc.mft or sim.disc.turbine_trip,
             "first_out": list(sim.engine.first_out), "rows": rows,
+            "trace": dict(zip(("hour", "target", *names), np.array(trace).T, strict=True)),
             "rejected": [(r.t, r.action, r.reason) for r in sim.rejected],
             "mass_drift": sim.audit().mass_drift_frac}
 
@@ -112,6 +121,57 @@ def print_day(r: dict) -> None:
     for n in r["lo"]:
         print(f"  {n:<15} {r['lo'][n]:12.4g} to {r['hi'][n]:.4g}")
     print("  alarms [s]:", {a: round(s) for a, s in r["alarms"].items()} or "none")
+
+
+def plot_day(r: dict, path: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from run_scenario import C1, C2, C3, C4, INK, INK_2, SURFACE, _end_labels, _refline, _style
+
+    tr, h = r["trace"], r["trace"]["hour"]
+    fig, ax = plt.subplots(4, 1, figsize=(10, 11), sharex=True,
+                           gridspec_kw={"height_ratios": [3, 1.3, 1.3, 1.3]})
+    ends = []
+    for name, color, label in (("bus_load", C1, "load"), ("mw_out", C2, "generator"),
+                               ("solar_power", C4, "solar"), ("battery_power", C3, "battery")):
+        ax[0].plot(h, tr[name] / 1e6, color=color, lw=1.6, label=label)
+        ends.append((label, tr[name][-1] / 1e6))
+    ax[0].plot(h, tr["target"], color=INK_2, lw=1.0, ls="--", label="generator target",
+               drawstyle="steps-post")
+    ax[0].axhline(0.0, color=INK_2, lw=0.7)
+    _style(ax[0], "power [MW]")
+    _end_labels(ax[0], h[-1], ends)
+    ax[0].legend(ncols=5, loc="lower center", bbox_to_anchor=(0.5, 1.0), frameon=False,
+                 fontsize=8, labelcolor=INK)
+    ax[0].set_title("One day with solar field and battery (battery: + discharging, "
+                    "- charging)", color=INK, pad=24)
+    for a, name, scale, ylabel, refs in (
+            (ax[1], "battery_charge", 100.0, "battery charge [%]",
+             ((10, "empty"), (90, "full"))),
+            (ax[2], "frequency", 1.0, "frequency [Hz]",
+             ((59.5, "low alarm"), (60.5, "high alarm"))),
+            (ax[3], "drum_level", 1e3, "drum level [mm]",
+             ((-150, "low alarm"), (150, "high alarm")))):
+        a.plot(h, tr[name] * scale, color=C1, lw=1.4)
+        for y, lab in refs:
+            _refline(a, y, lab)
+        _style(a, ylabel)
+    ax[1].set_ylim(0, 100)
+    ax[3].set_xlabel("clock time [h]", color=INK)
+    ax[3].set_xlim(0, h[-1])
+    ax[3].set_xticks(np.arange(0, h[-1] + 0.1, 2 if h[-1] > 6 else 0.5))
+    fig.patch.set_facecolor(SURFACE)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
+def _plan(text: str) -> list[tuple[float, float]]:
+    out = sorted(tuple(float(x) for x in part.split(":")) for part in text.split(","))
+    if out[0][0] != 0.0 or not all(0 <= h < 24 and 0 <= mw <= 75 for h, mw in out):
+        raise argparse.ArgumentTypeError("need hour:MW pairs, starting with 0:MW")
+    return out
 
 
 def day_ok(r: dict) -> bool:
@@ -163,11 +223,20 @@ if __name__ == "__main__":
     ap.add_argument("--fidelity", choices=sorted(FIDELITIES), default="two_state_1e")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--until-h", type=float, default=24.0)
+    ap.add_argument("--plan", type=_plan, metavar="H:MW,...")
+    ap.add_argument("--start-charge", type=float, metavar="C", help="0.1 to 0.9")
+    ap.add_argument("--clouds", type=float, default=0.6, metavar="D",
+                    help="light lost under full random cloud, 0 to 1 (default 0.6)")
+    ap.add_argument("--plot", type=Path, metavar="FILE.png")
     ap.add_argument("-j", type=int, default=8)
     a = ap.parse_args()
     if a.part == "loss":
         loss(a.j)
     else:
-        res = run_day(a.fidelity, a.seed, a.until_h, progress=True)
+        res = run_day(a.fidelity, a.seed, a.until_h, progress=True, plan=a.plan,
+                      start_charge=a.start_charge, clouds=a.clouds)
         print_day(res)
+        if a.plot:
+            plot_day(res, a.plot)
+            print(f"plot: {a.plot}")
         sys.exit(0 if day_ok(res) else 1)

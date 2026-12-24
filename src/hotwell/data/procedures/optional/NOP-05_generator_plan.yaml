@@ -16,6 +16,13 @@ steps:
   - id: set_target
     text: Set the new generator target. The battery takes up the difference to the load.
     do: {battery.gen_target_mw: "{target_mw}"}
+  # without this wait frequency is still 60 Hz at the first look, and the next step
+  # would end before the governor has moved
+  - id: wait_for_battery
+    text: Let the battery start to move.
+    hold: 30.0
+    check:
+      - {indication: battery_connected, eq: true}
   - id: follow
     text: Move the governor load reference with it, keeping frequency near 60 Hz.
     trim: {signal: frequency, target: 60.0, deadband: 0.02, key: governor.load_ref_mw,

@@ -153,6 +153,19 @@ def test_planning_procedure_moves_the_generator_and_restores_frequency(target):
     assert abs(f[-1] - 60.0) <= 0.05 and 59.5 < min(f) and max(f) < 60.5
 
 
+def test_planning_procedure_waits_for_the_battery_to_move():
+    """With instrument noise off, frequency is still 60 Hz just after the target is
+    set; the procedure must not take that as finished."""
+    sim = _sim(load=46.0)
+    r = ProcedureRunner(load_procedures(options=("battery",)))
+    r.start("NOP-05", {"target_mw": 48.0}, sim.t)
+    while sim.t < 900.0 and (r.busy or sim.t < 1.0):
+        sim.step(r.tick(sim.last_obs, sim.loop_state(), sim.t) or None)
+    f, ref = sim.last_obs.values["frequency"], sim.loop_state()["load_ref_mw"]
+    print("\n".join(r.shift_log()), f"\nf {f:.2f} Hz, load reference {ref:.1f} MW")
+    assert abs(f - 60.0) <= 0.03 and ref == pytest.approx(48.0, abs=0.7)
+
+
 def test_planning_procedure_warns_near_a_charge_limit():
     sim = _sim(load=56.0, charge=0.125)
     r = ProcedureRunner(load_procedures(options=("battery",)))

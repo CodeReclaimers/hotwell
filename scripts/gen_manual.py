@@ -340,8 +340,9 @@ def block_procedures(procedures=None) -> str:
         out.append(f"### {pid} — {d['title']}\n")
         out.append(d.get("purpose", "").strip() + "\n")
         if proc.params:
-            out.append("Parameters: " + ", ".join(f"`<{k}>` (e.g. {f'`{v}`' if isinstance(v, str) else v})"
-                                                   for k, v in proc.params.items()) + ".\n")
+            eg = {k: f"`{v}`" if isinstance(v, str) else v for k, v in proc.params.items()}
+            out.append("Parameters: " + ", ".join(f"`<{k}>` (e.g. {v})"
+                                                   for k, v in eg.items()) + ".\n")
         if d.get("applies_when"):
             out.append("**Applies when:** " + "; ".join(_cond_md(c) for c in d["applies_when"])
                        + ".\n")

@@ -106,9 +106,11 @@ Parameters: `<target_mw>` (e.g. 50.0).
 
 1. **Set the new generator target. The battery takes up the difference to the load.**
    - Action: `battery.gen_target_mw` = <target_mw>
-2. **Move the governor load reference with it, keeping frequency near 60 Hz.**
+2. **Let the battery start to move.**
+   - Wait 30 s, then confirm: `battery_connected` is on.
+3. **Move the governor load reference with it, keeping frequency near 60 Hz.**
    - Move `governor.load_ref_mw` by −20 MW per Hz of error (at most 2 MW per move, 30 s apart, up to 30 moves) until `frequency` is within 60 ± 0.02 Hz.
-3. **Confirm the battery is not close to empty or full.**
+4. **Confirm the battery is not close to empty or full.**
    - Wait 60 s, then confirm: `battery_charge` > 0.15; `battery_charge` < 0.85. Otherwise go to *replan*.
 
 **Contingencies**
