@@ -414,6 +414,14 @@ Recorded 2026-11-29 (0.4.1), not pursued:
 - **Other trips still read the panel instrument**, so one transmitter fault can
   blind them or cause a spurious trip: the four NPSH trips and COND_P_HIHI. The `channel` mechanism covers them with a YAML change
   each. Each such change alters runs with a fault on that instrument.
+- **A master fuel trip does not trip the turbine** (review item V06b). The
+  turbine keeps running on the steam stored in the drum until one of its own
+  trips acts. Many real units trip the turbine as well. Here that would open the
+  generator breaker, drop the bus and stop every pump, so each fuel trip would
+  become a full blackout.
+  - Decision (Alan, 2026-12-24): leave it for now. Revisit when the plant gets a
+    backup power source, such as a supplementary diesel generator or a battery
+    with an inverter.
 - **The envelope guard is a backstop.** A run that ends on it is a modelling gap
   (no carryover, dry-out or solid-drum physics), not a plant event. Consumers
   should treat it as an unusable run.
