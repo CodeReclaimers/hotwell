@@ -64,6 +64,9 @@ _IDS: dict[str, int] = {
     "sensor.sunlight": 1028,
     "sensor.solar_power": 1029,
     "sensor.bus_load": 1030,
+    # battery (appended; optional equipment)
+    "sensor.battery_power": 1031,
+    "sensor.battery_charge": 1032,
     # 2000-series: load process noise (plan M4).
     "load.vital": 2000,
     "load.nonvital": 2001,

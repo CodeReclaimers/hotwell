@@ -14,6 +14,7 @@ import yaml
 
 from hotwell import data
 from hotwell import steam_properties as sp
+from hotwell.components.battery import BatteryParams
 from hotwell.components.condenser import Condenser, CondenserParams
 from hotwell.components.deaerator import Deaerator, DeaeratorParams
 from hotwell.components.economizer import Economizer, EconomizerParams
@@ -60,6 +61,8 @@ class Discrete:
     breaker_closed: bool = True
     p_solar: float = 0.0         # [W] optional solar field, constant within a step
     solar_connected: bool = True
+    p_battery: float = 0.0       # [W] optional battery, + = discharging, same rule
+    battery_connected: bool = True
     plant_dead: bool = False
     air_ingress: float = 0.0  # Pa added to condenser pressure (scenario hook)
     # 0.4.0 M5 hidden physical faults (hotwell.faults); 1.0 = healthy.
@@ -91,7 +94,7 @@ class Aux:
     m_fw: float            # [kg/s]
     q_fire: float          # [W] effective heat to fluid
     p_mech: float          # [W]
-    p_elec: float          # [W] on the generator: loads + station service - solar
+    p_elec: float          # [W] on the generator: loads + station service - solar - battery
     p_station_service: float  # [W] running pump motor draw (part of p_elec)
     p_cond: float          # [Pa]
     q_cond_duty: float     # [W] (net of makeup heating, 0.4.0 M5b)
@@ -184,6 +187,12 @@ class Plant:
         sol_cfg = cfg.get("solar")
         sol_p = SolarParams.from_config(sol_cfg) if sol_cfg is not None else None
         self.solar_params = sol_p if sol_p is not None and sol_p.enabled else None
+        bat_cfg = cfg.get("battery")
+        bat_p = BatteryParams.from_config(bat_cfg) if bat_cfg is not None else None
+        self.battery_params = bat_p if bat_p is not None and bat_p.enabled else None
+        if self.battery_params is not None and self.solar_params is None:
+            raise ValueError("battery.enabled needs solar.enabled (it brings the bus load "
+                             "instrument); for a battery alone set solar.p_rated to 0")
 
         ld = cfg["loads"]
         self.loads = Loads(
@@ -389,8 +398,9 @@ class Plant:
                                      res_f.q[1], res_f.head, rho_da))
         p_e = self.loads.p_elec(omega, omega0, disc.nonvital_connected,
                                 disc.breaker_closed, p_ss)
-        if disc.p_solar:      # sources beside the generator carry part of the load
-            p_e -= disc.p_solar
+        p_beside = disc.p_solar + disc.p_battery
+        if p_beside:          # sources beside the generator carry part of the load
+            p_e -= p_beside
         w_t = self.turbine.specific_work(p_drum, p_cond)
         self.turbine.deriv(yl, ydot, x_thr, p_drum, p_e, w_t)
         self.condenser.deriv(yl, ydot, m_exh, m_cond, m_mu, m_spill, m_da_ovf, m_shell)

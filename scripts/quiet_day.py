@@ -82,6 +82,12 @@ QUIET_DAY_SENSOR_NOISE = {
     # hotwell spill valve instruments (mirroring makeup)
     "spill_flow": {"sigma": 0.05, "tau": 0.0},
     "spill_valve_pos": {"sigma": 0.002, "tau": 0.0},
+    # optional equipment (ignored by a plant without it)
+    "sunlight": {"sigma": 5.0, "tau": 1.0},
+    "solar_power": {"sigma": 5.0e4, "tau": 0.0},
+    "bus_load": {"sigma": 5.0e4, "tau": 0.0},
+    "battery_power": {"sigma": 5.0e4, "tau": 0.0},
+    "battery_charge": {"sigma": 5.0e-4, "tau": 0.0},
 }
 QUIET_DAY_LOAD_NOISE = {
     "nonvital": {"sigma_w": 3.0e5, "tau": 120.0},

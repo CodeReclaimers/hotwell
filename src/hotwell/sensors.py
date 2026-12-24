@@ -105,6 +105,12 @@ OPTIONAL_INSTRUMENTS: dict[str, tuple[InstrumentSpec, ...]] = {
         InstrumentSpec("bus_load", "W", 0.0, 100.0e6, 1.0e5,
                        "total load on the bus, station service included"),
     ),
+    "battery": (
+        InstrumentSpec("battery_power", "W", -30.0e6, 30.0e6, 1.0e5,
+                       "battery power on the bus, + = discharging"),
+        InstrumentSpec("battery_charge", "-", 0.0, 1.0, 0.001,
+                       "battery charge, fraction of nameplate energy"),
+    ),
 }
 
 
@@ -226,7 +232,8 @@ class SensorBank:
         self._lag: dict[str, float] = {}
         self.dt = dt
         noise = noise or {}
-        unknown = set(noise) - set(self.spec)
+        # noise may be given for optional instruments this plant does not have
+        unknown = set(noise) - set(self.spec) - known_instruments()
         if unknown:
             raise ValueError(f"sensors.noise names unknown instruments: {sorted(unknown)}")
         self.noise = {n: NoiseSpec(**noise.get(n, {})) for n in self.names}

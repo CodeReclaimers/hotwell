@@ -22,8 +22,9 @@ import numpy as np
 from scipy.optimize import brentq, root
 
 from hotwell import data
-from hotwell.actions import check_schema
+from hotwell.actions import OPTIONAL_SECTION, check_schema
 from hotwell.audit import AuditAccumulator, AuditReport
+from hotwell.components.battery import Battery, BatteryController
 from hotwell.components.loads import LoadDriver
 from hotwell.components.pumps import (
     MODE_RUNNING,
@@ -103,6 +104,14 @@ class Simulator:
         self.solar = (SolarField(self.plant.solar_params, self.streams, DT)
                       if self.plant.solar_params is not None else None)
         self.solar_limit = float("inf")   # operator's limit [W]
+        self.battery: Battery | None = None
+        self.battery_ctl: BatteryController | None = None
+        if self.plant.battery_params is not None:
+            self.battery = Battery(self.plant.battery_params, DT)
+            self.battery_ctl = BatteryController(self.plant.battery_params, DT)
+        #: optional equipment this plant has, by config section
+        self.options = {n for n, c in (("solar", self.solar), ("battery", self.battery))
+                        if c is not None}
         self.start_hour = scenario.start_hour if scenario is not None else 0.0
         self.load_driver = LoadDriver(self.plant.loads,
                                       cfg["loads"].get("noise"), self.streams, DT)
@@ -167,8 +176,9 @@ class Simulator:
         """Validate and apply an action dict (invalid entries recorded)."""
         for key, value in actions.items():
             reason = check_schema(key, value)
-            if reason is None and self.solar is None and key.startswith("solar."):
-                reason = f"unknown action key: {key} (this plant has no solar field)"
+            section = OPTIONAL_SECTION.get(key)
+            if reason is None and section is not None and section not in self.options:
+                reason = f"unknown action key: {key} (this plant has no {section})"
             if reason is not None:
                 self._reject(key, value, reason)
                 continue
@@ -208,6 +218,23 @@ class Simulator:
                 self._reject(key, value, "bus deenergized")
             else:
                 disc.solar_connected = value
+        elif key == "loop.battery.mode":
+            v = self.last_obs.values
+            self.battery_ctl.set_mode(value, v["mw_out"], v["battery_power"])
+        elif key == "battery.gen_target_mw":
+            self.battery_ctl.target = float(value) * 1e6
+        elif key == "battery.power_mw":
+            if self.battery_ctl.mode != "manual":
+                self._reject(key, value, "battery loop in auto")
+            else:
+                self.battery_ctl.manual = float(value) * 1e6
+        elif key == "battery.connect":
+            if not disc.breaker_closed:
+                self._reject(key, value, "bus deenergized")
+            else:
+                if value and not disc.battery_connected:
+                    self.battery_ctl.connected(self.last_obs.values["mw_out"])
+                disc.battery_connected = value
         elif key.startswith("loop."):
             ctl.loop(key.split(".")[1]).mode = value
         elif key == "fw_valve.manual_cmd":
@@ -359,6 +386,10 @@ class Simulator:
             self.solar.trip()
             self.disc.p_solar = 0.0
             self.disc.solar_connected = False
+        if self.battery is not None:
+            self.battery.trip()
+            self.disc.p_battery = 0.0
+            self.disc.battery_connected = False
         for p in PUMP_NAMES:
             self._trip_pump(p, "bus_dead")
         if not self.disc.mft:
@@ -410,7 +441,10 @@ class Simulator:
         if self.solar is not None:
             truth["sunlight"] = self.solar.sunlight
             truth["solar_power"] = self.disc.p_solar
-            truth["bus_load"] = aux.p_elec + self.disc.p_solar
+            truth["bus_load"] = aux.p_elec + self.disc.p_solar + self.disc.p_battery
+        if self.battery is not None:
+            truth["battery_power"] = self.disc.p_battery
+            truth["battery_charge"] = self.battery.charge
         self._truth = truth
         return self.sensors.sample(self.t, truth, noisy=noisy)
 
@@ -442,6 +476,8 @@ class Simulator:
         })
         if self.solar is not None:
             d["solar_connected"] = self.disc.solar_connected
+        if self.battery is not None:
+            d["battery_connected"] = self.disc.battery_connected
         return d
 
     def _historian_signals(self) -> list[str]:
@@ -487,6 +523,11 @@ class Simulator:
             self.solar.advance((self.start_hour + (self.t + self.dt) / 3600.0) % 24.0,
                                self.solar_limit if self.disc.solar_connected else 0.0)
             self.disc.p_solar = self.solar.power
+        if self.battery is not None:     # its controller reads the previous observation
+            v = self.last_obs.values
+            cmd = self.battery_ctl.command(v["mw_out"], v["battery_power"])
+            self.battery.step(cmd if self.disc.battery_connected else 0.0)
+            self.disc.p_battery = self.battery.power
         self.fault_driver.advance(self.t)
         # 2. controllers on previous sensed observation; the governor on the
         #    previous step's speed pickup
@@ -594,6 +635,10 @@ class Simulator:
             self.solar.reset(self.start_hour)
             p_solar = self.disc.p_solar = self.solar.power
         load_w = load_mw * 1e6 - p_solar
+        if self.battery is not None:      # starts idle, holding the generator where it is
+            self.battery.reset()
+            self.battery_ctl.reset(load_w)
+            self.disc.p_battery = 0.0
         vf_frac = cfg["loads"]["vital_fraction"]
 
         # load_mw is the commanded GROSS electrical output. Station service

@@ -61,6 +61,12 @@ Optional equipment is off in the standard plant and has its own section:
   adds random clouds; a `cloud` scenario event adds a scripted one. `mw_out` stays the
   generator output, and a scenario's `load_mw` is the load on the bus.
   `hotwell.sensors.observation_spec(cfg)` gives the instrument list for a configuration.
+- `battery`: a 20 MW, 80 MWh battery on the bus; needs the `solar` section on. In auto it
+  holds the generator at `battery.gen_target_mw`; with `loop.battery.mode` in manual the
+  operator sets `battery.power_mw` (+ = discharging). The governor still controls
+  frequency, so move `governor.load_ref_mw` along with the target. It adds the
+  instruments `battery_power` and `battery_charge`. `scripts/solar_day.py day` runs 24 h
+  with both.
 
 A scenario can set the clock and a load that follows it:
 

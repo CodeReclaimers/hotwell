@@ -25,7 +25,7 @@ also disconnects the solar field and the battery.
 | Battery power | 20 MW, charge or discharge | Covers most of a sudden solar loss |
 | Battery energy | 80 MWh, used from 10 % to 90 % (64 MWh) | 4 h at full power |
 | Losses | 5 % each way | About 90 % returned; proposed typical value, not from a data sheet |
-| Load | 40 MW at 04:00, 56 MW by day, 66 MW from 18:30 to 21:00 | Stays in the tested 36 to 66 MW range, so the turbine alone can carry the peak if the battery is lost |
+| Load | 40 MW at 04:00, 56 MW by day, 66 MW from 18:30 to 21:00 | Stays in the tested 36 to 66 MW range, so the turbine alone can carry the peak without the battery (a sudden loss is another matter, see Known limits) |
 
 **Effect over one day** (static balance, load and sun known in advance, so this
 is the best case):
@@ -76,9 +76,12 @@ not change.
   multiplied by a scripted factor. A scripted cloud is fully given in the scenario
   file (start, depth, ramp, duration), so it replays exactly. The field responds over about 60 s
   because a cloud takes time to cross it. No randomness unless configured.
-- **Battery.** Stored energy is a new state. Charging adds 95 % of the bus power;
+- **Battery.** Power is constant within a step, so stored energy is integrated
+  exactly outside the plant's state vector (the state hash does not cover it, the
+  observation hash does). Charging adds 95 % of the bus power;
   discharging draws the bus power divided by 0.95. Inverter lag 0.5 s. It stops
-  charging at 90 % and discharging at 10 %. No ageing, temperature or
+  charging at 90 % and discharging at 10 %; over the last 2 % the power fades out,
+  so it never stops abruptly. No ageing, temperature or
   self-discharge.
 - **Clock.** Scenarios get a start hour, default 0 (midnight). Elapsed time `t`
   keeps its meaning. Latitude and day of year are fixed in the configuration and
@@ -89,7 +92,7 @@ not change.
 - **Automatic.** The operator sets a target for **generator output** (MW). The
   controller sets battery power to the present battery power plus the difference
   between measured generator output and target, within the power and charge
-  limits. One setting does both jobs: the battery absorbs clouds from second to
+  limits. The working target moves at 6 MW per minute. One setting does both jobs: the battery absorbs clouds from second to
   second, and the operator moves energy by changing the target.
 - **Manual.** The operator sets battery power directly. On the change to manual
   the battery holds its present power, with no jump.
@@ -151,8 +154,13 @@ solar limit, connect/disconnect for each.
 - The bus has one frequency, the turbine's. The inverters follow it.
 - The battery does not respond to frequency directly in stage 1, only to
   generator output.
-- A battery trip at 20 MW discharge adds 20 MW to the generator at once. That
-  lies between the 18 and 24 MW cases above, so load shed is possible.
+- **Losing the battery while it discharges can shed load** (measured,
+  `scripts/solar_day.py loss`). Up to 12 MW is ridden through in both drum
+  models, 14 MW sheds load in the simple one, and 16 MW and more in both; the
+  detailed model then trips on low-low drum level. The step is instant, unlike the
+  ramps above, so the limit is lower. Losing it while charging, up to 20 MW, only
+  raises the frequency (61.9 Hz) and may lift the safety valve. An operator who
+  wants to survive the loss keeps discharge at 12 MW or less.
 - Load and sun swings move water between the drum and the hotwell, which can
   hide or imitate a small leak.
 

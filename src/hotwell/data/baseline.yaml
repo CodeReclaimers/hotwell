@@ -136,6 +136,19 @@ solar:                    # optional solar field on the bus (components/solar.py
     threshold: 0.5        # higher = clearer sky
     width: 0.15           # smaller = sharper cloud edges
 
+battery:                  # optional battery on the bus (components/battery.py); needs
+                          # solar.enabled. Absent section or enabled: false = none.
+  enabled: false
+  p_max: 20.0e+6          # W on the bus, charge or discharge
+  energy_mwh: 80.0        # nameplate; 4 h at p_max
+  charge_min: 0.10        # used between these: 64 MWh
+  charge_max: 0.90
+  charge_init: 0.50
+  efficiency: 0.95        # each way, battery and inverter (typical value, no data sheet)
+  fade: 0.02              # charge band next to a limit where power falls to zero
+  tau: 0.5                # s - inverter lag
+  ramp: 1.0e+5            # W/s - generator target and manual power (6 MW/min)
+
 firing:
   eta_comb: 0.89          # combustion efficiency
   q_fuel_max: 280.0e+6    # W fuel heat at firing.x = 1 (249.2 MW effective max)

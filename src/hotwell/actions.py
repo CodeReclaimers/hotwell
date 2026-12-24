@@ -84,9 +84,21 @@ OPTIONAL_ACTIONS: dict[str, tuple[ActionSpec, ...]] = {
         ActionSpec("solar.connect", "bool", None, None,
                    "connect/disconnect the solar field", "bus energized"),
     ),
+    "battery": (
+        ActionSpec("loop.battery.mode", "str", None, None,
+                   "battery controller auto|manual", "always"),
+        ActionSpec("battery.gen_target_mw", "float", 0.0, 75.0,
+                   "generator output the battery holds in auto [MW]", "always"),
+        ActionSpec("battery.power_mw", "float", -30.0, 30.0,
+                   "battery power, + = discharging [MW]", "battery loop in manual"),
+        ActionSpec("battery.connect", "bool", None, None,
+                   "connect/disconnect the battery", "bus energized"),
+    ),
 }
 
 _SCHEMA_BY_KEY = {s.key: s for s in ACTION_SCHEMA}
+#: action key -> config section of the optional equipment it belongs to
+OPTIONAL_SECTION = {s.key: sec for sec, specs in OPTIONAL_ACTIONS.items() for s in specs}
 _SCHEMA_BY_KEY.update((s.key, s) for specs in OPTIONAL_ACTIONS.values() for s in specs)
 
 
