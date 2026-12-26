@@ -456,10 +456,11 @@ Recorded 2026-11-29 (0.4.1), not pursued:
   deaerator), and 0.1-2.0 MPa (`*_mid`, for the reboiler). Only the third checks its range.
   The first two return a wrong number with no error outside theirs (`h_f(0.4 MPa)` gives
   925 kJ/kg, right is 605), so do not call them from new components without checking.
-  - They are left unchecked on purpose. The envelope guard ends a run after a step that
-    leaves the range, and that step has to finish first; an error inside it would turn
-    an orderly end into a crash. In the default suite only the two tests that force an
-    envelope exit call them out of range.
+  - The first two could be checked too. `Simulator.step` catches a `ValueError` inside a
+    step and ends the run at the last valid state, so a check would not crash a run. It
+    would end a run in which an intermediate stage leaves the range but the step does not,
+    and the reason given would be less specific than the envelope guard's. Not done: Alan's
+    call. In the default suite only the two tests that force an envelope exit go out of range.
   - No family covers 2.0 to 3.0 MPa.
 - **The envelope guard is a backstop.** A run that ends on it is a modelling gap
   (no carryover, dry-out or solid-drum physics), not a plant event. Consumers
