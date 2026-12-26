@@ -11,6 +11,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 from hotwell.actions import ACTION_SCHEMA, OPTIONAL_ACTIONS
 from hotwell.faults import PLANT_FAULT_TYPES
 from hotwell.local import LOCAL_SPEC
@@ -52,6 +54,7 @@ def _known_names() -> set[str]:
     names |= {c.id for c in load_protection_table(options=OPTIONAL_ACTIONS).conditions}
     names |= set(load_procedures(options=OPTIONAL_ACTIONS))
     names |= {"solar_connected", "battery_connected", "<target_mw>"}
+    names |= {"reboiler_open", "heat_limited", "REBOILER_TRIP:bus_dead"}   # chapter 10
     names |= {"cp1", "cp2", "fp1", "fp2", "<from>", "<to>"}            # pump names, params
     names |= {"CP1_TRIP:overload", "MANUAL_MFT", "MANUAL_TURBINE_TRIP"}  # first-out labels
     return names
@@ -74,13 +77,22 @@ def test_every_window_has_an_alarm_response_section_and_vice_versa():
     assert blocks == ids
 
 
-def test_optional_windows_and_procedures_are_in_chapter_09_only():
-    texts = _texts()
-    ch = texts.pop("09-solar-and-battery.md")
-    ids = ({c.id for c in load_protection_table(options=OPTIONAL_ACTIONS).conditions}
+OPTIONAL_CHAPTERS = {"09-solar-and-battery.md": ("solar", "battery"),
+                     "10-reboiler.md": ("reboiler",)}
+
+
+def test_every_option_has_a_chapter():
+    assert {o for opts in OPTIONAL_CHAPTERS.values() for o in opts} == set(OPTIONAL_ACTIONS)
+
+
+@pytest.mark.parametrize("chapter", OPTIONAL_CHAPTERS)
+def test_optional_windows_and_procedures_are_in_their_chapter_only(chapter):
+    texts, options = _texts(), OPTIONAL_CHAPTERS[chapter]
+    ch = texts.pop(chapter)
+    ids = ({c.id for c in load_protection_table(options=options).conditions}
            - {c.id for c in load_protection_table().conditions})
     assert ids and all(re.search(rf"^### {i}$", ch, re.M) for i in ids), ids
-    for pid in set(load_procedures(options=OPTIONAL_ACTIONS)) - set(load_procedures()):
+    for pid in set(load_procedures(options=options)) - set(load_procedures()):
         assert f"### {pid} —" in ch
         assert all(f"### {pid} —" not in t for t in texts.values())
 

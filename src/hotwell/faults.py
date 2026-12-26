@@ -25,6 +25,14 @@ Optional equipment (refused by a plant without it):
                          reading (a fraction) does not jump; it then moves 1/f as fast
   trip_battery           optional reason; the battery disconnects at once (not a factor
                          fault: handled by the Simulator like trip_pump)
+  reboiler_fouling       ua_factor > 0; heat transfer surface * f
+  reboiler_drain_restriction  cv_factor > 0; drain valve Cv * f
+  reboiler_tube_leak     m_dot_design >= 0 [kg/s at full duty]; plant water lost into
+                         the customer's side
+  heat_demand_change     demand_factor >= 0; the customer takes f of what the weather
+                         asks for
+  trip_reboiler          optional reason; its steam supply shuts at once
+  actuator_stuck         target reboiler_valve
 All factor faults take optional ramp_s.
 
 A stuck actuator's position stays where it was; the controller's output keeps
@@ -51,12 +59,23 @@ FACTOR_FAULTS: dict[str, tuple[str, tuple[str, ...] | None, str]] = {
     "solar_degrade": ("solar_factor", None, "output_factor"),
     "battery_power_loss": ("battery_power_factor", None, "power_factor"),
     "battery_capacity_loss": ("battery_capacity_factor", None, "capacity_factor"),
+    "reboiler_fouling": ("reboiler_ua_factor", None, "ua_factor"),
+    "reboiler_drain_restriction": ("reboiler_drain_factor", None, "cv_factor"),
+    "reboiler_tube_leak": ("reboiler_leak", None, "m_dot_design"),
+    "heat_demand_change": ("heat_demand_factor", None, "demand_factor"),
 }
 #: events that need optional equipment -> its config section
 OPTIONAL_FAULTS = {"solar_degrade": "solar", "battery_power_loss": "battery",
                    "battery_capacity_loss": "battery", "trip_battery": "battery",
-                   "cloud": "solar"}
-STUCK_TARGETS = ("fw_valve", "throttle", "firing", "da_lcv", "makeup_valve")
+                   "cloud": "solar",
+                   "reboiler_fouling": "reboiler", "reboiler_drain_restriction": "reboiler",
+                   "reboiler_tube_leak": "reboiler", "heat_demand_change": "reboiler",
+                   "trip_reboiler": "reboiler"}
+STUCK_TARGETS = ("fw_valve", "throttle", "firing", "da_lcv", "makeup_valve", "reboiler_valve")
+#: stuck targets that need optional equipment -> its config section
+OPTIONAL_STUCK = {"reboiler_valve": "reboiler"}
+#: factor faults whose factor may be zero
+MAY_BE_ZERO = ("tube_leak", "reboiler_tube_leak", "heat_demand_change")
 #: direct-command valves: sticking holds the command (no position state)
 DIRECT_VALVES = ("da_lcv", "makeup_valve")
 PLANT_FAULT_TYPES = frozenset(FACTOR_FAULTS) | {"actuator_stuck"}
@@ -75,7 +94,7 @@ def check_plant_fault(scenario: str, etype: str, p: dict) -> None:
         raise ValueError(f"{where}: target must be one of {targets}, got {p.get('target')!r}")
     if pname not in p:
         raise ValueError(f"{where}: missing {pname!r}")
-    if etype == "tube_leak":
+    if etype in MAY_BE_ZERO:
         if not float(p[pname]) >= 0.0:
             raise ValueError(f"{where}: {pname} must be >= 0, got {p[pname]}")
     elif not float(p[pname]) > 0.0:

@@ -51,6 +51,13 @@ temperature through the day (`daily_outdoor`, hours and °C, same form as `daily
 otherwise it is constant at the configuration's value. Buildings follow the weather at
 once; their own heat storage is not modelled.
 
+## Trips, alarms, operation
+
+The reboiler trips on high-high heating pressure (0.80 MPa), high-high drain tank level
+(0.90 m), a dead bus, or by hand; its steam supply shuts and the rest of the plant runs on.
+Both automatic trips read their own transmitter. Alarms, procedure NOP-06 and fault signs
+are in manual chapter 10.
+
 ## Controls
 
 - Heating pressure -> supply valve; drain tank level -> drain valve.
@@ -73,6 +80,10 @@ A burner fault that grows over 10 minutes until 206.8 MW is available and 209.6 
 wanted (60 MW, simple drum model): with the limiter, drum pressure stays above 7.34 MPa,
 heat falls to 7.1 MW and the generator carries 59.7 MW. Without it, pressure falls to
 6.56 MPa and the generator is down to 13 MW.
+
+**A cold day** (`scripts/cold_day.py`: -15 °C at 06:00, load up to 66 MW, noise, in 4 h
+parts): heat 6.7 to 10.0 MW, heating pressure 0.595 to 0.605 MPa, feed valve at most 87 %
+open, no alarm or trip in either drum model.
 
 **Limit of "heat first".** An instant loss of the same size takes drum pressure to
 6.78 MPa even with the heat fully cut, because the fire answers too slowly. Cutting heat

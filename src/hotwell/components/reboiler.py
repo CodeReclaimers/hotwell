@@ -189,14 +189,15 @@ class Reboiler:
     def flows(self, yl: list[float], p_drum: float, h_in: float, p_da: float,
               q_demand: float, drain_x: float, ua_factor: float = 1.0,
               drain_factor: float = 1.0, leak_design: float = 0.0,
-              t_feed: float | None = None) -> ReboilerFlows:
+              t_feed: float | None = None, is_open: bool = True) -> ReboilerFlows:
         """Everything algebraic at this state. q_demand [W] is what the customer asks
-        for; ua_factor, drain_factor and leak_design [kg/s at design] are faults."""
+        for; ua_factor, drain_factor and leak_design [kg/s at design] are faults;
+        is_open: the supply trip valve, in series with the control valve."""
         p = self.p
         p_s = yl[self.i_p]
         lev = self.level(yl)
         dry = 1.0 - min(1.0, max(0.0, (lev - p.level_flood) / (p.level_top - p.level_flood)))
-        x = min(1.0, max(0.0, yl[self.valve.i_x]))
+        x = min(1.0, max(0.0, yl[self.valve.i_x])) if is_open else 0.0
         m, q, p_t = self._tube_side(self.k_v * x * max(p_drum, 0.0), h_in, p_s,
                                     p.ua * ua_factor * dry)
         # a nearly empty tank passes less: no steam blows through

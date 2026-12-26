@@ -67,6 +67,11 @@ Optional equipment is off in the standard plant and has its own section:
   frequency, so move `governor.load_ref_mw` along with the target. It adds the
   instruments `battery_power` and `battery_charge`. `scripts/solar_day.py day` runs 24 h
   with both.
+- `reboiler`: up to 10 MW of heating steam for buildings, made with main steam. The demand
+  follows the outdoor temperature (`reboiler.t_outdoor`, or `daily_outdoor` in a
+  scenario: hours and °C). Heat is cut before electricity when drum pressure falls. It adds
+  eight instruments, six actions, six alarm windows and procedure NOP-06; see
+  [chapter 10](docs/manual/10-reboiler.md). `scripts/cold_day.py` runs a cold day.
 
 A scenario can set the clock and a load that follows it:
 

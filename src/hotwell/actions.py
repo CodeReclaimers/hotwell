@@ -94,6 +94,21 @@ OPTIONAL_ACTIONS: dict[str, tuple[ActionSpec, ...]] = {
         ActionSpec("battery.connect", "bool", None, None,
                    "connect/disconnect the battery", "bus energized"),
     ),
+    "reboiler": (
+        ActionSpec("reboiler.open", "bool", None, None,
+                   "open/shut the reboiler supply trip valve",
+                   "shut: always; open: bus energized, no reboiler trip latched"),
+        ActionSpec("reboiler.heat_limit_mw", "float", 0.0, 15.0,
+                   "highest heat to the reboiler [MW]", "always"),
+        ActionSpec("loop.reboiler_pressure.mode", "str", None, None,
+                   "heating pressure (supply valve) loop auto|manual", "always"),
+        ActionSpec("reboiler_valve.manual_cmd", "float", 0.0, 1.0,
+                   "reboiler supply valve manual command", "reboiler_pressure loop in manual"),
+        ActionSpec("loop.reboiler_level.mode", "str", None, None,
+                   "reboiler drain tank level loop auto|manual", "always"),
+        ActionSpec("reboiler_drain.manual_cmd", "float", 0.0, 1.0,
+                   "reboiler drain valve manual command", "reboiler_level loop in manual"),
+    ),
 }
 
 _SCHEMA_BY_KEY = {s.key: s for s in ACTION_SCHEMA}

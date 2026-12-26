@@ -9,8 +9,8 @@ import yaml
 from hotwell import data
 
 VALID_ACTIONS = {"alarm", "mft", "turbine_trip", "trip_pump", "shed_nonvital",
-                 "safety_valve"}
-TRIP_CLASS = {"mft", "turbine_trip", "trip_pump"}
+                 "safety_valve", "trip_reboiler"}
+TRIP_CLASS = {"mft", "turbine_trip", "trip_pump", "trip_reboiler"}
 #: 0.4.1: which value of `signal` a condition reads.
 #:   sensed      the instrument as controllers and the panel see it (default)
 #:   protection  a dedicated protection transmitter on the same process point:

@@ -1,0 +1,62 @@
+# For a plant with the optional reboiler. The shell has cooled while the supply was
+# shut, so the heat is brought back in three stages to spare drum pressure.
+section: reboiler
+id: NOP-06
+title: Put the reboiler back in service
+purpose: >-
+  Restore heating steam after a reboiler trip or after closing the supply, once the
+  cause is known and corrected.
+params: {}
+applies_when:
+  - {indication: breaker_closed, eq: true}
+  - {indication: reboiler_open, eq: false}
+steps:
+  - id: limit_low
+    text: Limit the heat to 2 MW and clear any latched reboiler trip.
+    do: {reboiler.heat_limit_mw: 2.0, trips.reset: true}
+  - id: open
+    text: Open the supply trip valve.
+    do: {reboiler.open: true}
+    wait_for:
+      - {indication: reboiler_open, eq: true}
+    within: 5.0
+    on_timeout: {goto: blocked}
+  - id: warm
+    text: Let the shell warm up.
+    hold: 180.0
+    check:
+      - {signal: drum_pressure, op: gt, value: 7.7e+6}
+      - {signal: reboiler_level, op: lt, value: 0.75}
+    on_fail: {goto: hold_off}
+  - id: half
+    text: Raise the limit to 6 MW.
+    do: {reboiler.heat_limit_mw: 6.0}
+  - id: half_check
+    text: Let drum pressure settle.
+    hold: 180.0
+    check:
+      - {signal: drum_pressure, op: gt, value: 7.7e+6}
+      - {signal: reboiler_level, op: lt, value: 0.75}
+    on_fail: {goto: hold_off}
+  - id: full
+    text: Remove the limit.
+    do: {reboiler.heat_limit_mw: 15.0}
+  - id: full_check
+    text: Confirm the heating pressure has recovered.
+    hold: 420.0
+    check:
+      - {signal: heating_pressure, op: gt, value: 5.5e+5}
+      - {signal: heating_pressure, op: lt, value: 7.0e+5}
+    on_fail: {goto: hold_off}
+contingencies:
+  blocked:
+    text: >-
+      The supply did not open. A reboiler trip condition is still present; find it
+      before trying again.
+    outcome: blocked
+  hold_off:
+    text: >-
+      Drum pressure, the drain tank or the heating pressure is not as expected. Keep
+      the heat at 2 MW and find out why.
+    do: {reboiler.heat_limit_mw: 2.0}
+    outcome: held_low

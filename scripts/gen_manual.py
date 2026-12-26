@@ -151,9 +151,11 @@ def block_equipment() -> str:
     return _table(["Equipment", "Data (baseline config)"], rows)
 
 
-#: optional equipment (config sections) and everything it brings, chapter 09
+#: optional equipment (config sections) and everything it brings: chapter 09, chapter 10
 OPTIONS = ("solar", "battery")
-ALL_SPECS = OBSERVATION_SPEC + tuple(s for o in OPTIONS for s in OPTIONAL_INSTRUMENTS[o])
+REBOILER = ("reboiler",)
+ALL_SPECS = OBSERVATION_SPEC + tuple(
+    s for o in OPTIONS + REBOILER for s in OPTIONAL_INSTRUMENTS[o])
 ALL_UNITS = {**U.INSTRUMENT_UNITS, **U.OPTIONAL_INSTRUMENT_UNITS}
 
 
@@ -171,6 +173,33 @@ def block_opt_equipment() -> str:
          f"fades out over the last {b['fade']:.0%} before a limit"],
         ["Battery controller", f"generator target and manual power move at "
          f"{b['ramp'] * 60 / 1e6:.0f} MW per minute"]])
+
+
+def block_rb_equipment() -> str:
+    r = load_config()["reboiler"]
+    lim = load_config()["control"]["reboiler_limiter"]
+    c = 273.15
+    return _table(["Equipment", "Data (baseline config)"], [
+        ["Reboiler", f"{r['q_design'] / 1e6:.0f} MW to the customer at full demand; heating "
+         f"steam at {r['p_heat'] / 1e6:g} MPa; customer's water returns at "
+         f"{r['t_feed'] - c:.0f} °C"],
+        ["Heat demand", f"none at {r['t_balance'] - c:.0f} °C outdoors, full at "
+         f"{r['t_coldest'] - c:.0f} °C, linear between"],
+        ["Supply valve", f"{r['x_design']:.0%} open at full demand; lag {r['valve_tau']:g} s, "
+         f"max slew {r['valve_rate']:g} /s; tube pressure held at or below "
+         f"{r['p_tube_max'] / 1e6:g} MPa"],
+        ["Drain tank", f"normal level {r['level_nominal']:g} m; tubes flood from "
+         f"{r['level_flood']:g} m and are covered at {r['level_top']:g} m"],
+        ["Low drum pressure limiter", f"starts to shut the supply valve at "
+         f"{lim['p_start'] / 1e6:g} MPa, shut at {lim['p_shut'] / 1e6:g} MPa"]])
+
+
+def _opt_specs(options) -> list:
+    return [s for o in options for s in OPTIONAL_INSTRUMENTS[o]]
+
+
+def _opt_acts(options) -> list:
+    return [a for o in options for a in OPTIONAL_ACTIONS[o]]
 
 
 def block_instruments(specs=OBSERVATION_SPEC) -> str:
@@ -243,7 +272,8 @@ def block_loops() -> str:
 
 _ACTION_WORDS = {"alarm": "alarm only", "mft": "master fuel trip",
                  "turbine_trip": "turbine trip", "shed_nonvital": "shed non-vital load",
-                 "safety_valve": "safety valve lifts"}
+                 "safety_valve": "safety valve lifts",
+                 "trip_reboiler": "trip the reboiler"}
 
 
 def _actions_text(c) -> str:
@@ -277,9 +307,9 @@ _CHANNEL_WORDS = {"sensed": "the instrument", "protection": "trip transmitter",
                   "process": "process (self-acting)"}
 
 
-def _optional_conditions() -> list:
+def _optional_conditions(options=OPTIONS) -> list:
     base = {c.id for c in load_protection_table().conditions}
-    return [c for c in load_protection_table(options=OPTIONS).conditions if c.id not in base]
+    return [c for c in load_protection_table(options=options).conditions if c.id not in base]
 
 
 def block_protection(conditions=None) -> str:
@@ -327,9 +357,9 @@ def _step_md(n: str, s: dict) -> list[str]:
     return out
 
 
-def _optional_procedures() -> dict:
+def _optional_procedures(options=OPTIONS) -> dict:
     base = load_procedures()
-    return {k: v for k, v in load_procedures(options=OPTIONS).items() if k not in base}
+    return {k: v for k, v in load_procedures(options=options).items() if k not in base}
 
 
 def block_procedures(procedures=None) -> str:
@@ -380,10 +410,15 @@ BLOCKS = {
     "loops": block_loops,
     "protection": block_protection, "procedures": block_procedures,
     "opt_equipment": block_opt_equipment,
-    "opt_instruments": lambda: block_instruments(ALL_SPECS[len(OBSERVATION_SPEC):]),
-    "opt_actions": lambda: block_actions([a for o in OPTIONS for a in OPTIONAL_ACTIONS[o]]),
+    "opt_instruments": lambda: block_instruments(_opt_specs(OPTIONS)),
+    "opt_actions": lambda: block_actions(_opt_acts(OPTIONS)),
     "opt_protection": lambda: block_protection(_optional_conditions()),
     "opt_procedures": lambda: block_procedures(_optional_procedures()),
+    "rb_equipment": block_rb_equipment,
+    "rb_instruments": lambda: block_instruments(_opt_specs(REBOILER)),
+    "rb_actions": lambda: block_actions(_opt_acts(REBOILER)),
+    "rb_protection": lambda: block_protection(_optional_conditions(REBOILER)),
+    "rb_procedures": lambda: block_procedures(_optional_procedures(REBOILER)),
 }
 
 

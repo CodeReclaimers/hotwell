@@ -371,7 +371,8 @@ class Plant:
         else:
             rb = self.reboiler.flows(yl, p_drum, h_g, da.p.p_da, disc.q_heat_demand,
                                      cmds.rb_drain_x, disc.reboiler_ua_factor,
-                                     disc.reboiler_drain_factor, disc.reboiler_leak)
+                                     disc.reboiler_drain_factor, disc.reboiler_leak,
+                                     is_open=disc.reboiler_open)
             m_peg, m_vent = da.pegging_and_vent(m_cond, h_c, rb.m_drain, rb.h_drain,
                                                 p_drum, h_g)
         da_abs = da.level_abs(yl)

@@ -3,8 +3,18 @@
 ## Unreleased
 
 - **Steam properties from 0.1 to 2.0 MPa** (`tsat_mid`, `h_f_mid`, `h_g_mid`, `v_f_mid`,
-  `v_g_mid`), for the reboiler planned for 0.6. Nothing uses them yet. A pressure outside
-  the range raises `ValueError`. The existing fits and all trajectories are unchanged.
+  `v_g_mid`), for the reboiler. A pressure outside the range raises `ValueError`. The existing fits
+  and all trajectories are unchanged.
+- **Optional reboiler** (`reboiler` section, off by default): 10 MW of heating steam made
+  with main steam, drains to the deaerator, demand from the outdoor temperature. Heat is
+  cut before electricity. The standard plant's trajectories and hashes are unchanged.
+  - Eight instruments, six actions, six alarm windows (two of them trip the reboiler),
+    procedure NOP-06, manual chapter 10, design note `docs/design/reboiler.md`.
+  - Scenario key `daily_outdoor`; events `reboiler_fouling`, `reboiler_drain_restriction`,
+    `reboiler_tube_leak`, `heat_demand_change`, `trip_reboiler`, and `actuator_stuck` with
+    target `reboiler_valve`. A plant without the reboiler refuses them.
+  - Protection action `trip_reboiler`. Audit: water lost to the customer or vented is
+    `mass_other_integrated`.
 
 ## 0.5.0 — 2026-12-24
 

@@ -43,7 +43,7 @@ class ReboilerController:
         self.reset()
 
     def reset(self) -> None:
-        self.heat_limit = float("inf")   # operator's limit [W]
+        self.heat_limit = 15.0e6         # operator's limit [W]; the top of its range
         #: what holds the valve below the pressure controller's demand: "" when
         #: nothing does, else "drum_pressure" or "heat_limit"
         self.limited_by = ""
@@ -60,9 +60,16 @@ class ReboilerController:
         b = m / (self._k_v * max(p_drum, 1.0e5))
         return (b, "heat_limit") if b < a else (a, "drum_pressure")
 
-    def update(self, sensed: dict[str, float], dt: float) -> tuple[float, float]:
-        """(supply valve command, drain valve position)."""
+    def update(self, sensed: dict[str, float], dt: float,
+               is_open: bool = True) -> tuple[float, float]:
+        """(supply valve command, drain valve position). is_open: the supply trip
+        valve; while it is shut the pressure controller waits at zero output."""
         pi = self.pressure
+        if not is_open:
+            self.limited_by = ""
+            pi.integ = -pi.p.kp * (pi.sp - sensed["heating_pressure"])
+            pi.output = 0.0
+            return 0.0, self.level.update(sensed["reboiler_level"], dt)
         x = pi.update(sensed["heating_pressure"], dt)
         cap, why = self.cap(sensed["drum_pressure"], sensed["reboiler_tube_pressure"])
         self.limited_by = ""

@@ -18,6 +18,7 @@ interface.
 | [07 Abnormal operating procedures](07-abnormal-procedures.md) | symptom-based responses to plant upsets |
 | [08 Model limitations](08-model-limitations.md) | what the simulator does not model |
 | [09 Solar field and battery](09-solar-and-battery.md) | optional equipment, off in the standard plant: instruments, controls, alarms, planning |
+| [10 Reboiler](10-reboiler.md) | optional heating steam supply, off in the standard plant: instruments, controls, alarms, return to service |
 
 ## Conventions
 

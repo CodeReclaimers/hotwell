@@ -199,7 +199,7 @@ def test_operator_heat_limit():
     print(f"limit 4 MW: heat {q / 1e6:.3f} MW at {sim.last_obs.values['heating_pressure']:.3g} Pa, "
           f"held by {sim.control.reboiler.limited_by!r}")
     assert q == pytest.approx(4e6, rel=0.05)
-    sim.control.reboiler.heat_limit = float("inf")
+    sim.control.reboiler.heat_limit = 15e6
     top = []
     run(sim, 600.0, lambda s: top.append(s.last_obs.values["heating_pressure"]))
     print(f"limit lifted: heat {sim.last_aux.q_heat / 1e6:.3f} MW, highest pressure "

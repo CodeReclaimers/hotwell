@@ -7,7 +7,8 @@
 # op: lt | gt.  delay [s]: condition must hold this long to activate.
 # latching: true => stays active after the condition clears, until trips.reset.
 # actions: alarm | mft | turbine_trip | trip_pump (needs target) |
-#          shed_nonvital | safety_valve (hysteresis entry: reseat required).
+#          shed_nonvital | safety_valve (hysteresis entry: reseat required) |
+#          trip_reboiler (optional equipment: shuts its steam supply).
 # label: optional annunciator legend, 1-2 lines of <= 12 chars (0.2.0);
 #        defaults to the bare id. Display data only — the protection engine
 #        never reads it.
@@ -104,3 +105,20 @@ optional:
        latching: false, actions: [alarm], label: ["BATTERY", "LOW CHARGE"]}
     - {id: BATT_HI,     signal: battery_charge, op: gt, setpoint: 0.85, delay: 10.0,
        latching: false, actions: [alarm], label: ["BATTERY", "HIGH CHARGE"]}
+  reboiler:
+    # drain tank, above its bottom: 0.5 m normal, tubes flood from 0.8 to 1.0 m
+    - {id: RB_LVL_HI,   signal: reboiler_level, op: gt, setpoint: 0.75, delay: 5.0,
+       latching: false, actions: [alarm], label: ["REBOILER", "LEVEL HIGH"]}
+    - {id: RB_LVL_HIHI, signal: reboiler_level, op: gt, setpoint: 0.90, delay: 5.0,
+       latching: true,  actions: [trip_reboiler], label: ["REBOILER", "LVL HIGH HI"],
+       channel: protection}
+    - {id: RB_LVL_LO,   signal: reboiler_level, op: lt, setpoint: 0.20, delay: 10.0,
+       latching: false, actions: [alarm], label: ["REBOILER", "LEVEL LOW"]}
+    # 0.6 MPa normal; losing or gaining the whole demand at once moves it by 0.05 MPa
+    - {id: HEAT_P_HI,   signal: heating_pressure, op: gt, setpoint: 0.70e+6, delay: 5.0,
+       latching: false, actions: [alarm], label: ["HEATING STM", "PRESS HIGH"]}
+    - {id: HEAT_P_HIHI, signal: heating_pressure, op: gt, setpoint: 0.80e+6, delay: 1.0,
+       latching: true,  actions: [trip_reboiler], label: ["HEATING STM", "PRESS HI HI"],
+       channel: protection}
+    - {id: HEAT_P_LO,   signal: heating_pressure, op: lt, setpoint: 0.50e+6, delay: 30.0,
+       latching: false, actions: [alarm], label: ["HEATING STM", "PRESS LOW"]}

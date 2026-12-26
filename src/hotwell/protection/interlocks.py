@@ -27,6 +27,7 @@ class FiredAction:
     t: float
     condition_id: str
     action: str          # alarm|mft|turbine_trip|trip_pump|shed_nonvital|safety_valve
+                         # |trip_reboiler
     target: str | None = None
     value: bool = True   # safety_valve: True = open, False = reseat
 

@@ -112,10 +112,12 @@ class ControlSystem:
         self.drum_level.output = u  # display/telemetry consistency
         return u
 
-    def update(self, sensed: dict[str, float], f_pickup: float, dt: float) -> Commands:
+    def update(self, sensed: dict[str, float], f_pickup: float, dt: float,
+               reboiler_open: bool = True) -> Commands:
         """One 20 Hz controller pass using the previous step's sensed values and
         the governor's speed pickup [Hz]."""
-        rb = self.reboiler.update(sensed, dt) if self.reboiler is not None else (0.0, 0.0)
+        rb = self.reboiler.update(sensed, dt,
+                                  reboiler_open) if self.reboiler is not None else (0.0, 0.0)
         return Commands(
             fw_cmd=self._fw_cmd(sensed, dt),
             throttle_cmd=self.governor_cmd(f_pickup),

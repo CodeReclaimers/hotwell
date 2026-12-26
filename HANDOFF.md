@@ -444,6 +444,17 @@ Recorded 2026-11-29 (0.4.1), not pursued:
     which is `bus_load`; a scenario's `load_mw` is the load on the bus.
   - Losing the battery while it discharges more than about 12 MW sheds load.
   - Not built: the battery carrying the bus after a turbine trip (stage 2).
+- **Optional reboiler** (Alan, 2026-12-26; off in the standard plant; not released yet).
+  Design, sizes, limits and measured behaviour: `docs/design/reboiler.md`; operation:
+  manual 10; a cold day in 4 h parts: `scripts/cold_day.py`.
+  - Same registration as the solar field and battery, under the option `reboiler`.
+  - Streams `sensor.outdoor_temp` ... `sensor.reboiler_drain_pos` 1033-1040.
+  - `steam_flow` stays the turbine alone; the reboiler's main steam is
+    `reboiler_steam_flow`. `Aux.q_heat` is the heat leaving to the customer.
+  - The heat limiter works on *sensed* drum pressure, so a fault on that instrument can cut
+    the heat or keep it on. The two reboiler trips have their own transmitters.
+  - A tube leak loses plant water; the only signs are drain valve position, hotwell level
+    and makeup, because the customer's water purity is not modelled.
 - **A master fuel trip does not trip the turbine** (review item V06b). The
   turbine keeps running on the steam stored in the drum until one of its own
   trips acts. Many real units trip the turbine as well. Here that would open the
@@ -527,6 +538,7 @@ Standing contract notes from phase 1, all still true:
 | `sensor.spill_flow`, `sensor.spill_valve_pos` | 1026, 1027 |
 | `sensor.sunlight`, `solar_power`, `bus_load`, `battery_power`, `battery_charge` (optional equipment) | 1028–1032 |
 | `load.vital`, `load.nonvital` | 2000, 2001 |
+| `sensor.outdoor_temp`, `reboiler_steam_flow`, `reboiler_tube_pressure`, `reboiler_level`, `heating_pressure`, `heating_flow`, `reboiler_valve_pos`, `reboiler_drain_pos` (optional equipment) | 1033–1040 |
 | `solar.cloud` | 2002 |
 | `operator` (ProcedureRunner reaction delays) | 3000 |
 | `local.drum_glass`, `local.hotwell_glass`, `local.da_glass` | 4000–4002 |
@@ -561,9 +573,15 @@ Noise is a config (plant) property: set it through the config dict, not the scen
 | `solar_degrade` (needs `solar`) | — | output_factor |
 | `battery_power_loss` (needs `battery`) | — | power_factor |
 | `battery_capacity_loss` (needs `battery`) | — | capacity_factor |
+| `reboiler_fouling` (needs `reboiler`) | — | ua_factor |
+| `reboiler_drain_restriction` (needs `reboiler`) | — | cv_factor |
+| `reboiler_tube_leak` (needs `reboiler`) | — | m_dot_design [kg/s] |
+| `heat_demand_change` (needs `reboiler`) | — | demand_factor |
+| `actuator_stuck` on `reboiler_valve` (needs `reboiler`) | reboiler_valve | optional t_end |
 
-All of these take an optional `ramp_s`. `trip_battery` and `cloud` are events for the
-optional equipment; a plant without it refuses all five. Sensor faults (`sensor_fault`) come in five
+All of these take an optional `ramp_s`. `trip_battery`, `trip_reboiler` and `cloud`
+are events for the optional equipment; a plant without it refuses these and the faults
+marked "needs". Sensor faults (`sensor_fault`) come in five
 kinds: `stuck`, `bias`, `drift` (`rate`, `max_bias`), `lag` (`tau_s`) and
 `noise_increase` (`factor`).
 

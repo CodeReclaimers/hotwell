@@ -36,7 +36,7 @@ from hotwell.components.solar import SolarField
 from hotwell.control.loops import Commands, ControlSystem, GovernorParams
 from hotwell.control.pid import PIParams
 from hotwell.control.reboiler import LimiterParams, ReboilerController, heat_demand
-from hotwell.faults import OPTIONAL_FAULTS, PLANT_FAULT_TYPES, FaultDriver
+from hotwell.faults import OPTIONAL_FAULTS, OPTIONAL_STUCK, PLANT_FAULT_TYPES, FaultDriver
 from hotwell.historian import Historian
 from hotwell.local import LocalIndicators, LocalReading
 from hotwell.plant import PUMP_NAMES, Aux, Discrete, Plant, load_config
@@ -105,7 +105,8 @@ class Simulator:
             if ev.type == "sensor_fault" and ev.params["target"] not in self.sensors.spec:
                 raise ValueError(f"{scenario.name}: sensor_fault: this plant has no "
                                  f"instrument {ev.params['target']!r}")
-            section = OPTIONAL_FAULTS.get(ev.type)
+            section = (OPTIONAL_STUCK.get(ev.params["target"]) if ev.type == "actuator_stuck"
+                       else OPTIONAL_FAULTS.get(ev.type))
             if section is not None and section not in self.options:
                 raise ValueError(f"{scenario.name}: {ev.type}: this plant has no {section}")
         self.solar = (SolarField(self.plant.solar_params, self.streams, DT)
@@ -257,6 +258,23 @@ class Simulator:
                 if value and not disc.battery_connected:
                     self.battery_ctl.connected(self.last_obs.values["mw_out"])
                 disc.battery_connected = value
+        elif key == "reboiler.open":
+            latched = [c.id for c in self.engine.table.conditions
+                       if "trip_reboiler" in c.actions and self.engine.states[c.id].latched]
+            if not value:
+                self.disc.reboiler_open = False
+            elif not disc.breaker_closed:
+                self._reject(key, value, "bus deenergized")
+            elif latched:
+                self._reject(key, value, f"trip latched: {', '.join(latched)}")
+            else:
+                disc.reboiler_open = True
+        elif key == "reboiler.heat_limit_mw":
+            ctl.reboiler.heat_limit = float(value) * 1e6
+        elif key == "reboiler_valve.manual_cmd":
+            self._manual_cmd("reboiler_pressure", key, value)
+        elif key == "reboiler_drain.manual_cmd":
+            self._manual_cmd("reboiler_level", key, value)
         elif key.startswith("loop."):
             ctl.loop(key.split(".")[1]).mode = value
         elif key == "fw_valve.manual_cmd":
@@ -358,6 +376,8 @@ class Simulator:
                                           float(p.get("ramp_s", 0.0)))
             elif ev.type == "trip_battery":
                 self._trip_battery(p.get("reason", "scenario"))
+            elif ev.type == "trip_reboiler":
+                self._trip_reboiler(p.get("reason", "scenario"))
             elif ev.type == "cloud":
                 self.solar.add_cloud(float(p["depth"]), float(p["ramp_s"]),
                                      float(p["duration_s"]))
@@ -374,6 +394,13 @@ class Simulator:
             self.disc.p_battery = 0.0
             self.disc.battery_connected = False
             self.engine.record_external_trip(self.t, f"BATTERY_TRIP:{reason}")
+
+    def _trip_reboiler(self, reason: str) -> None:
+        """Its supply trip valve shuts at once; the control valve then closes at its
+        own speed (unless stuck)."""
+        if self.disc.reboiler_open:
+            self.disc.reboiler_open = False
+            self.engine.record_external_trip(self.t, f"REBOILER_TRIP:{reason}")
 
     def _trip_pump(self, pump: str, reason: str) -> None:
         if self.disc.pump_modes[pump] in (MODE_STARTING, MODE_RUNNING):
@@ -421,6 +448,8 @@ class Simulator:
             self.battery.trip()
             self.disc.p_battery = 0.0
             self.disc.battery_connected = False
+        if self.plant.reboiler is not None:
+            self._trip_reboiler("bus_dead")
         for p in PUMP_NAMES:
             self._trip_pump(p, "bus_dead")
         if not self.disc.mft:
@@ -436,6 +465,8 @@ class Simulator:
                 self._do_turbine_trip()
             elif fa.action == "trip_pump" and fa.target is not None:
                 self._trip_pump(fa.target, fa.condition_id)
+            elif fa.action == "trip_reboiler":
+                self._trip_reboiler(fa.condition_id)
             elif fa.action == "shed_nonvital":
                 disc.nonvital_connected = False
             elif fa.action == "safety_valve":
@@ -522,6 +553,9 @@ class Simulator:
             d["solar_connected"] = self.disc.solar_connected
         if self.battery is not None:
             d["battery_connected"] = self.disc.battery_connected
+        if self.plant.reboiler is not None:
+            d["reboiler_open"] = self.disc.reboiler_open
+            d["heat_limited"] = self.control.reboiler.limited_by != ""
         return d
 
     def _historian_signals(self) -> list[str]:
@@ -581,7 +615,8 @@ class Simulator:
         # 2. controllers on previous sensed observation; the governor on the
         #    previous step's speed pickup
         cmds = self.control.update(self.last_obs.values,
-                                   self.sensors.last_protection["frequency"], self.dt)
+                                   self.sensors.last_protection["frequency"], self.dt,
+                                   self.disc.reboiler_open)
         if self.disc.mft:
             cmds = replace(cmds, firing_cmd=0.0)
         if self.disc.turbine_trip:
@@ -652,6 +687,14 @@ class Simulator:
         if self.battery_ctl is not None:
             out["battery.mode"] = self.battery_ctl.mode
             out["battery.gen_target_mw"] = self.battery_ctl.target / 1e6
+        if c.reboiler is not None:
+            for name in ("reboiler_pressure", "reboiler_level"):
+                pi = c.loop(name)
+                out[f"{name}.mode"] = pi.mode
+                out[f"{name}.setpoint"] = pi.sp
+                out[f"{name}.output"] = pi.output
+            out["reboiler.heat_limit_mw"] = c.reboiler.heat_limit / 1e6
+            out["reboiler.limited_by"] = c.reboiler.limited_by
         return out
 
     @property
