@@ -452,6 +452,15 @@ Recorded 2026-11-29 (0.4.1), not pursued:
   - Decision (Alan, 2026-12-24): leave it for now. Revisit when the plant gets a
     backup power source, such as a supplementary diesel generator or a battery
     with an inverter.
+- **Steam property ranges.** Three families: 3-12 MPa (drum), 30-150 C (condenser,
+  deaerator), and 0.1-2.0 MPa (`*_mid`, for the reboiler). Only the third checks its range.
+  The first two return a wrong number with no error outside theirs (`h_f(0.4 MPa)` gives
+  925 kJ/kg, right is 605), so do not call them from new components without checking.
+  - They are left unchecked on purpose. The envelope guard ends a run after a step that
+    leaves the range, and that step has to finish first; an error inside it would turn
+    an orderly end into a crash. In the default suite only the two tests that force an
+    envelope exit call them out of range.
+  - No family covers 2.0 to 3.0 MPa.
 - **The envelope guard is a backstop.** A run that ends on it is a modelling gap
   (no carryover, dry-out or solid-drum physics), not a plant event. Consumers
   should treat it as an unusable run.

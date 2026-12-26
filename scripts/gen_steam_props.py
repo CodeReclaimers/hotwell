@@ -35,6 +35,11 @@ Fit strategy
   and v_f(T) as degree-3 polynomials in T [K].
 - 0.4.0: s_f(p), s_g(p) degree-4 in z (family A); s_f(T), h_g(T) degree-3 in
   T [K] (family B).
+- 0.6 (reboiler): Family C — saturation vs pressure, 0.1–2.0 MPa, evaluated in
+  z = ln(p / 0.5 MPa): Tsat, h_f, h_g, v_f and exp(poly) v_g, all degree 4. It
+  is separate from A and B because widening either would change its
+  coefficients, and with them every recorded trajectory. These functions raise
+  ValueError outside the range.
 
 Acceptance: max relative error against every source point must be <= 0.5%
 (plan section 5.1); the achieved errors are written into the generated module
@@ -121,7 +126,35 @@ HG_T_TABLE = [
     (130, 2720.1), (135, 2726.9), (140, 2733.5), (145, 2739.8), (150, 2745.9),
 ]
 
+# --- Family C source points: saturation pressure table, 0.1–2.0 MPa ---------------
+# p [MPa], Tsat [degC], v_f [m3/kg], v_g [m3/kg], h_f [kJ/kg], h_g [kJ/kg]
+SAT_MID_TABLE = [
+    (0.100, 99.61, 0.001043, 1.6941, 417.51, 2675.0),
+    (0.125, 105.97, 0.001048, 1.3750, 444.36, 2684.9),
+    (0.150, 111.35, 0.001053, 1.1594, 467.13, 2693.1),
+    (0.175, 116.04, 0.001057, 1.0037, 487.01, 2700.2),
+    (0.200, 120.21, 0.001061, 0.88578, 504.71, 2706.3),
+    (0.250, 127.41, 0.001067, 0.71873, 535.35, 2716.5),
+    (0.300, 133.52, 0.001073, 0.60582, 561.43, 2724.9),
+    (0.350, 138.86, 0.001079, 0.52422, 584.26, 2732.0),
+    (0.400, 143.61, 0.001084, 0.46242, 604.66, 2738.1),
+    (0.500, 151.83, 0.001093, 0.37483, 640.09, 2748.1),
+    (0.600, 158.83, 0.001101, 0.31560, 670.38, 2756.2),
+    (0.700, 164.95, 0.001108, 0.27278, 697.00, 2762.8),
+    (0.800, 170.41, 0.001115, 0.24035, 720.87, 2768.3),
+    (0.900, 175.35, 0.001121, 0.21489, 742.56, 2773.0),
+    (1.000, 179.88, 0.001127, 0.19436, 762.51, 2777.1),
+    (1.100, 184.06, 0.001133, 0.17745, 781.03, 2780.7),
+    (1.200, 187.96, 0.001138, 0.16326, 798.33, 2783.8),
+    (1.300, 191.60, 0.001144, 0.15119, 814.59, 2786.5),
+    (1.400, 195.04, 0.001149, 0.14078, 829.96, 2788.9),
+    (1.500, 198.29, 0.001154, 0.13171, 844.55, 2791.0),
+    (1.750, 205.72, 0.001166, 0.11344, 878.16, 2795.2),
+    (2.000, 212.38, 0.001177, 0.09959, 908.47, 2798.3),
+]
+
 P_REF = 8.0e6  # Pa — center of the drum-range log variable
+P_REF_MID = 0.5e6  # Pa — center of the mid-range log variable
 T0_K = 273.15
 
 
@@ -242,6 +275,29 @@ def main() -> None:
              f"family A {mis_a * 100:.3f}%, family B {mis_b * 100:.3f}% (gate 3%)")
     reports.append(guard)
 
+    # ---- Family C: 0.1-2.0 MPa -----------------------------------------------
+    mid = np.array(SAT_MID_TABLE)
+    p_m = mid[:, 0] * 1e6
+    z_m = np.log(p_m / P_REF_MID)
+    t_m, vf_m, vg_m = mid[:, 1] + T0_K, mid[:, 2], mid[:, 3]
+    hf_m, hg_m = mid[:, 4] * 1e3, mid[:, 5] * 1e3
+    c_mid = {}
+    for name, ys, tr in [("tsat_mid", t_m, None), ("h_f_mid", hf_m, None),
+                         ("h_g_mid", hg_m, None), ("v_f_mid", vf_m, None),
+                         ("v_g_mid(ln)", vg_m, np.exp)]:
+        c = np.polyfit(z_m, ys if tr is None else np.log(ys), 4)
+        c_mid[name] = c
+        e, r = fit_report(name, c, z_m, ys, tr)
+        errs.append(e)
+        reports.append(r)
+    # Transcription guard: each row step in ln p against the Clausius-Clapeyron
+    # relation d(ln p)/dT = h_fg / (T v_fg p), trapezoid rule.
+    slope = (hg_m - hf_m) / (t_m * (vg_m - vf_m) * p_m)
+    mis_c = float(np.max(np.abs(0.5 * (slope[1:] + slope[:-1]) * np.diff(t_m)
+                                / np.diff(np.log(p_m)) - 1.0)))
+    reports.append(f"family C row-step vs Clausius-Clapeyron: worst mismatch "
+                   f"{mis_c * 100:.3f}% (gate 1%)")
+
     report_text = "\n".join(reports)
     print(report_text)
     worst = max(errs)
@@ -251,6 +307,11 @@ def main() -> None:
         sys.exit(1)
     if max(mis_a, mis_b) > 0.03:
         print("FAIL: typed s_f inconsistent with h_f/v_f (transcription?)",
+              file=sys.stderr)
+        sys.exit(1)
+
+    if mis_c > 0.01:
+        print("FAIL: family C rows break Clausius-Clapeyron (transcription?)",
               file=sys.stderr)
         sys.exit(1)
 
@@ -274,6 +335,8 @@ Validity ranges:
 - pressure family (drum): 3–12 MPa
 - temperature family (condenser/deaerator/NPSH): 30–150 degC
   (303.15–423.15 K; psat 4.2–476 kPa)
+- mid pressure family (`*_mid`, reboiler): 0.1–2.0 MPa, checked: a pressure
+  outside it raises ValueError
 
 Units: SI throughout — p [Pa], T [K], h/u [J/kg], v [m3/kg], rho [kg/m3],
 s [J/(kg K)].
@@ -310,6 +373,14 @@ _HF_T = {lit(c_hf_t)}
 _VF_T = {lit(c_vf_t)}
 _SF_T = {lit(c_sf_t)}
 _HG_T = {lit(c_hg_t)}
+
+P_REF_MID = {P_REF_MID!r}  # Pa, center of mid-range log variable
+P_MID = ({float(p_m[0])!r}, {float(p_m[-1])!r})  # Pa, range of the mid family
+_TSAT_MID = {lit(c_mid["tsat_mid"])}
+_HF_MID = {lit(c_mid["h_f_mid"])}
+_HG_MID = {lit(c_mid["h_g_mid"])}
+_VF_MID = {lit(c_mid["v_f_mid"])}
+_LNVG_MID = {lit(c_mid["v_g_mid(ln)"])}
 
 
 def _horner(c: tuple, x: float) -> float:
@@ -458,6 +529,40 @@ def sf_t(t: float) -> float:
 def hg_t(t: float) -> float:
     """Sat. vapor enthalpy [J/kg] vs temperature [K] (303.15–423.15 K). 0.4.0."""
     return _horner(_HG_T, t)
+
+
+# ----- Family C: saturation vs pressure, 0.1e6..2.0e6 Pa, range checked ---------
+
+def _z_mid(p: float, name: str) -> float:
+    if not P_MID[0] <= p <= P_MID[1]:      # also catches nan
+        raise ValueError(f"{{name}}: pressure {{p:.6g}} Pa is outside "
+                         f"{{P_MID[0]:.3g}} to {{P_MID[1]:.3g}} Pa")
+    return log(p / P_REF_MID)
+
+
+def tsat_mid(p: float) -> float:
+    """Saturation temperature [K] vs pressure [Pa] (0.1–2.0 MPa)."""
+    return _horner(_TSAT_MID, _z_mid(p, "tsat_mid"))
+
+
+def h_f_mid(p: float) -> float:
+    """Sat. liquid enthalpy [J/kg] vs pressure [Pa] (0.1–2.0 MPa)."""
+    return _horner(_HF_MID, _z_mid(p, "h_f_mid"))
+
+
+def h_g_mid(p: float) -> float:
+    """Sat. vapor enthalpy [J/kg] vs pressure [Pa] (0.1–2.0 MPa)."""
+    return _horner(_HG_MID, _z_mid(p, "h_g_mid"))
+
+
+def v_f_mid(p: float) -> float:
+    """Sat. liquid specific volume [m3/kg] vs pressure [Pa] (0.1–2.0 MPa)."""
+    return _horner(_VF_MID, _z_mid(p, "v_f_mid"))
+
+
+def v_g_mid(p: float) -> float:
+    """Sat. vapor specific volume [m3/kg] vs pressure [Pa] (0.1–2.0 MPa)."""
+    return exp(_horner(_LNVG_MID, _z_mid(p, "v_g_mid")))
 '''
     OUT_PATH.write_text(module)
     print(f"wrote {OUT_PATH}")

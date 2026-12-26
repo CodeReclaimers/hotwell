@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Steam properties from 0.1 to 2.0 MPa** (`tsat_mid`, `h_f_mid`, `h_g_mid`, `v_f_mid`,
+  `v_g_mid`), for the reboiler planned for 0.6. Nothing uses them yet. A pressure outside
+  the range raises `ValueError`. The existing fits and all trajectories are unchanged.
+
 ## 0.5.0 — 2026-12-24
 
 **Upgrade notes (read first).**

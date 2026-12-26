@@ -1,6 +1,8 @@
 """T1 — steam property anchor checks (plan section 5.1) plus fit self-consistency."""
 import math
 
+import pytest
+
 from hotwell import steam_properties as sp
 
 T0_K = 273.15
@@ -109,3 +111,69 @@ def test_combined_properties_are_bit_identical_to_the_single_ones():
         bad += sp.sat_vu(p) != tuple(f(p) for f in vu)
     print(f"{n + 1} pressures, 3-12 MPa: {bad} combined evaluations differ")
     assert bad == 0
+
+
+# ----- Family C: 0.1-2.0 MPa (0.6 plan, item 2: reboiler) -------------------------
+
+#: Published saturation values: p [MPa], T [degC], h_f, h_g [kJ/kg], v_g [m3/kg]
+MID_ANCHORS = [
+    (0.2, 120.21, 504.7, 2706.3, 0.88578),
+    (0.6, 158.83, 670.4, 2756.2, 0.31560),
+    (1.0, 179.88, 762.5, 2777.1, 0.19436),
+    (2.0, 212.38, 908.5, 2798.3, 0.09959),
+]
+MID_FUNCS = ("tsat_mid", "h_f_mid", "h_g_mid", "v_f_mid", "v_g_mid")
+
+
+def test_mid_range_matches_published_values():
+    for p_mpa, t, hf, hg, vg in MID_ANCHORS:
+        p = p_mpa * 1e6
+        got = (sp.tsat_mid(p) - T0_K, sp.h_f_mid(p) / 1e3, sp.h_g_mid(p) / 1e3, sp.v_g_mid(p))
+        print(f"{p_mpa} MPa: T {got[0]:.2f} ({t}), h_f {got[1]:.1f} ({hf}), "
+              f"h_g {got[2]:.1f} ({hg}), v_g {got[3]:.5f} ({vg})")
+        assert abs(got[0] - t) < 0.1
+        for g, ref in zip(got[1:], (hf, hg, vg), strict=True):
+            assert abs(g / ref - 1.0) < 1e-3
+
+
+def test_mid_range_agrees_with_the_low_range_where_they_overlap():
+    """0.101-0.476 MPa is covered by both; a drain passing between components
+    that use different families must not gain or lose energy."""
+    worst = [0.0] * 4
+    n = 200
+    for i in range(n + 1):
+        p = 0.1014e6 + (0.4755e6 - 0.1014e6) * i / n
+        t = sp.tsat_lowp(p)
+        d = (abs(sp.tsat_mid(p) - t), abs(sp.h_f_mid(p) / sp.hf_t(t) - 1.0),
+             abs(sp.h_g_mid(p) / sp.hg_t(t) - 1.0), abs(sp.v_f_mid(p) * sp.rho_f_t(t) - 1.0))
+        worst = [max(a, b) for a, b in zip(worst, d, strict=True)]
+    print(f"worst: T {worst[0] * 1e3:.1f} mK, h_f {worst[1]:.2e}, h_g {worst[2]:.2e}, "
+          f"v_f {worst[3]:.2e}")
+    assert worst[0] < 0.05
+    assert max(worst[1:]) < 1e-3
+
+
+def test_mid_range_obeys_clapeyron():
+    """dp/dT = h_fg / (T v_fg): ties four of the five fits together physically."""
+    worst = 0.0
+    for i in range(39):
+        p = 0.11e6 + 1.88e6 * i / 38
+        dp = 1e-4 * p
+        dtdp = (sp.tsat_mid(p + dp) - sp.tsat_mid(p - dp)) / (2.0 * dp)
+        rhs = sp.tsat_mid(p) * (sp.v_g_mid(p) - sp.v_f_mid(p)) / (sp.h_g_mid(p) - sp.h_f_mid(p))
+        worst = max(worst, abs(dtdp / rhs - 1.0))
+    print(f"Clapeyron worst relative mismatch {worst:.2e}")
+    assert worst < 5e-3
+
+
+def test_mid_range_refuses_pressures_outside_it():
+    """Out of range a polynomial gives a wrong number that looks reasonable:
+    h_f(0.4 MPa) from the drum fit is 925 kJ/kg, where 605 is right."""
+    for name in MID_FUNCS:
+        f = getattr(sp, name)
+        f(0.1e6)
+        f(2.0e6)            # both ends are inside
+        for bad in (0.0999e6, 2.001e6, 8.0e6, 0.0, -1.0, math.nan):
+            with pytest.raises(ValueError, match=name):
+                f(bad)
+    print(f"{len(MID_FUNCS)} functions refuse 6 out-of-range pressures each")

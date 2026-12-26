@@ -11,6 +11,8 @@ Validity ranges:
 - pressure family (drum): 3–12 MPa
 - temperature family (condenser/deaerator/NPSH): 30–150 degC
   (303.15–423.15 K; psat 4.2–476 kPa)
+- mid pressure family (`*_mid`, reboiler): 0.1–2.0 MPa, checked: a pressure
+  outside it raises ValueError
 
 Units: SI throughout — p [Pa], T [K], h/u [J/kg], v [m3/kg], rho [kg/m3],
 s [J/(kg K)].
@@ -32,6 +34,12 @@ s_g(deriv)   max rel err 0.0038%
 sf_T         max rel err 0.0232%
 hg_T         max rel err 0.0023%
 s_f row-step vs integral of (dh-v dp)/T: worst mismatch family A 0.395%, family B 0.239% (gate 3%)
+tsat_mid     max rel err 0.0012%
+h_f_mid      max rel err 0.0054%
+h_g_mid      max rel err 0.0032%
+v_f_mid      max rel err 0.0472%
+v_g_mid(ln)  max rel err 0.0069%
+family C row-step vs Clausius-Clapeyron: worst mismatch 0.215% (gate 1%)
 """
 from __future__ import annotations
 
@@ -184,6 +192,44 @@ _HG_T = (
     2331599.363875496,
 )
 
+P_REF_MID = 500000.0  # Pa, center of mid-range log variable
+P_MID = (100000.0, 2000000.0)  # Pa, range of the mid family
+_TSAT_MID = (
+    0.03168110028000047,
+    0.3694553952353674,
+    3.7577707515543466,
+    37.66909537353862,
+    424.98258670427714,
+)
+_HF_MID = (
+    324.1866219669037,
+    2457.360666321568,
+    18268.082640992463,
+    162666.8197114178,
+    640084.381372463,
+)
+_HG_MID = (
+    -443.6487970768742,
+    -1979.7965121444388,
+    -2516.781522362859,
+    44706.54100289373,
+    2748135.672602079,
+)
+_VF_MID = (
+    5.664327174498042e-07,
+    2.393192918412921e-06,
+    9.224116012361628e-06,
+    4.190277523135197e-05,
+    0.0010927827704900455,
+)
+_LNVG_MID = (
+    -0.00047224402578321776,
+    -0.0024258077822996663,
+    -0.005745564617154924,
+    -0.9421479997430009,
+    -0.9812813444594564,
+)
+
 
 def _horner(c: tuple, x: float) -> float:
     acc = 0.0
@@ -331,3 +377,37 @@ def sf_t(t: float) -> float:
 def hg_t(t: float) -> float:
     """Sat. vapor enthalpy [J/kg] vs temperature [K] (303.15–423.15 K). 0.4.0."""
     return _horner(_HG_T, t)
+
+
+# ----- Family C: saturation vs pressure, 0.1e6..2.0e6 Pa, range checked ---------
+
+def _z_mid(p: float, name: str) -> float:
+    if not P_MID[0] <= p <= P_MID[1]:      # also catches nan
+        raise ValueError(f"{name}: pressure {p:.6g} Pa is outside "
+                         f"{P_MID[0]:.3g} to {P_MID[1]:.3g} Pa")
+    return log(p / P_REF_MID)
+
+
+def tsat_mid(p: float) -> float:
+    """Saturation temperature [K] vs pressure [Pa] (0.1–2.0 MPa)."""
+    return _horner(_TSAT_MID, _z_mid(p, "tsat_mid"))
+
+
+def h_f_mid(p: float) -> float:
+    """Sat. liquid enthalpy [J/kg] vs pressure [Pa] (0.1–2.0 MPa)."""
+    return _horner(_HF_MID, _z_mid(p, "h_f_mid"))
+
+
+def h_g_mid(p: float) -> float:
+    """Sat. vapor enthalpy [J/kg] vs pressure [Pa] (0.1–2.0 MPa)."""
+    return _horner(_HG_MID, _z_mid(p, "h_g_mid"))
+
+
+def v_f_mid(p: float) -> float:
+    """Sat. liquid specific volume [m3/kg] vs pressure [Pa] (0.1–2.0 MPa)."""
+    return _horner(_VF_MID, _z_mid(p, "v_f_mid"))
+
+
+def v_g_mid(p: float) -> float:
+    """Sat. vapor specific volume [m3/kg] vs pressure [Pa] (0.1–2.0 MPa)."""
+    return exp(_horner(_LNVG_MID, _z_mid(p, "v_g_mid")))

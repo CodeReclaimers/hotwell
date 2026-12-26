@@ -65,6 +65,12 @@ report("HF_T h_f", [(t, h, sat_t(t, 0).h) for t, h in g.HF_T_TABLE])
 report("SF_T s_f", [(t, s, sat_t(t, 0).s) for t, s in g.SF_T_TABLE])
 report("HG_T h_g", [(t, h, sat_t(t, 1).h) for t, h in g.HG_T_TABLE])
 
+for _name, _q, _attr, _col in [("T", 0, "T", 1), ("v_f", 0, "v", 2), ("v_g", 1, "v", 3),
+                               ("h_f", 0, "h", 4), ("h_g", 1, "h", 5)]:
+    report(f"SAT_MID {_name}",
+           [(row[0], row[_col] + (273.15 if _attr == "T" else 0.0),
+             getattr(sat_p(row[0], _q), _attr)) for row in g.SAT_MID_TABLE])
+
 print("-- committed fits, dense grid --")
 ps = np.linspace(3.0, 12.0, 91)
 report("s_f(p)", [(p, sp.s_f(p * 1e6) / 1e3, sat_p(p, 0).s) for p in ps])
@@ -76,6 +82,12 @@ report("hg_t(T)", [(t, sp.hg_t(t + 273.15) / 1e3, sat_t(t, 1).h) for t in ts])
 report("hf_t(T)", [(t, sp.hf_t(t + 273.15) / 1e3, sat_t(t, 0).h) for t in ts])
 pc = np.linspace(4.5, 60.0, 112)  # kPa: condenser range incl. low-vacuum excursions
 report("tsat_lowp(p)", [(p, sp.tsat_lowp(p * 1e3), sat_p(p / 1e3, 0).T) for p in pc])
+pm = np.linspace(0.1, 2.0, 191)
+for _f, _q, _attr, _scale in [(sp.tsat_mid, 0, "T", 1.0), (sp.h_f_mid, 0, "h", 1e3),
+                              (sp.h_g_mid, 1, "h", 1e3), (sp.v_f_mid, 0, "v", 1.0),
+                              (sp.v_g_mid, 1, "v", 1.0)]:
+    report(f"{_f.__name__}(p)",
+           [(p, _f(min(p * 1e6, 2.0e6)) / _scale, getattr(sat_p(p, _q), _attr)) for p in pm])
 
 print(f"\nworst overall {worst_all * 100:.4f}% (limit {LIMIT * 100:.1f}%)")
 sys.exit(1 if worst_all > LIMIT else 0)
