@@ -1,7 +1,7 @@
 # hotwell 0.6: plan (DRAFT)
 
 Status: **draft, started 2026-12-26. Nothing here is approved for implementation.**
-It holds one item so far. Other candidates are in HANDOFF, "For future investigation";
+It holds two items so far. Other candidates are in HANDOFF, "For future investigation";
 they are not part of this plan until Alan puts them here.
 
 ## Item 1: branch a run into different random futures
@@ -74,3 +74,84 @@ has to overwrite generator state and read `Simulator._event_idx`, both private.
   or have the recorder refuse. Proposed: refuse at first. The benchmark does not need
   to record reseeded runs (its session, 2026-12-26).
 - **A public `Simulator.snapshot()`** would remove the memo workaround. Not requested.
+
+## Item 2: reboiler, a new load on main steam
+
+**Requested by** Alan, 2026-12-26: "a new main steam load: a reboiler that provides
+process and/or heating steam."
+
+**What it is.** A heat exchanger. Main steam condenses on one side and boils separate
+water on the other. The customer gets low-pressure steam that never mixes with the
+plant's own water. The condensed main steam (the drains) goes back to the cycle.
+
+**What it adds for the operator.** A second demand on the boiler that does not go
+through the generator. Heat and electricity compete for the same firing and feed
+capacity, and a change in heat demand disturbs drum pressure and level without any
+change in load.
+
+### Room in the present plant
+
+From `scripts/reboiler_sizing.py` (0.5.0, one feed pump, steady state only; drains
+return to the deaerator):
+
+| Generator | Spare firing | Spare feed flow, as heat |
+|---|---|---|
+| 36 MW | 130.2 MW | 118.6 MW |
+| 56 MW | 63.1 MW | 51.5 MW |
+| 60 MW | 49.6 MW | 38.0 MW |
+| 66 MW | 29.3 MW | **17.7 MW** |
+
+The feed valve is the limit, not the burners. Main steam used is about 0.48 kg/s per MW.
+
+**Proposed size: 10 MW of heat** (about 4.8 kg/s of main steam, 6 % of rated turbine
+flow). It leaves margin at the 66 MW peak without resizing the plant. Transients are not
+checked yet and may set a lower limit.
+
+### Proposed model
+
+- Optional equipment, off by default, built like `solar` and `battery`: config section
+  `reboiler`, own instruments, alarms, faults, procedure and manual chapter. The standard
+  plant's hashes do not change.
+- Main steam from the drum outlet, beside the turbine throttle, through a supply valve.
+  It is throttled down to the shell pressure.
+- One state for the boiling side (stored heat, so its pressure rises and falls with the
+  balance of heat in and steam out) and one for the drain level.
+- Heat transfer = UA x temperature difference, so fouling is a natural hidden fault.
+- Controls: supply valve holds the customer steam pressure; drain valve holds the drain
+  level. Customer demand is a schedule, as `daily_load` is.
+- Trips: supply valve shuts on high customer steam pressure, on high drain level, and
+  with the bus dead.
+- Candidate faults: tube fouling, tube leak (main steam into the customer's side, a
+  hidden loss of plant water), supply valve sticking, drain valve restriction.
+
+### Points that need care
+
+1. **Steam properties.** The pressure fits (`h_f`, `h_g`) hold for 3 to 12 MPa and the
+   temperature fits for 30 to 150 C. Neither range covers a shell at 0.6 MPa (159 C),
+   and out of range they give **wrong numbers with no error**: `h_f(0.4 MPa)` returns
+   925 kJ/kg, where the temperature fit, in range there, gives 605. Extend the
+   temperature family to about 200 C and add a range check, as a separate commit first.
+   That must leave the existing coefficients, and so the golden hashes, unchanged.
+2. **Deaerator heat balance.** Pegging steam is calculated to heat the condensate alone.
+   Returned drains are hotter than the deaerator, so they must reduce the pegging steam,
+   or the energy audit will not close.
+3. **Level control.** Reboiler steam must be part of the steam flow used by three-element
+   drum level control. Otherwise the level loop sees an unexplained loss. Note that the
+   pegging draw is already unmeasured.
+4. **Start-up solution.** `initialize_steady_state` solves the plant jointly; the
+   reboiler joins that solve.
+5. **Losing the reboiler at full duty** removes a steam load at once, which raises drum
+   pressure. Check it against DRUM_P_HI and the safety valve in both drum models.
+
+### Questions for Alan
+
+1. **Process steam, heating steam, or both?** Process steam is steady with sudden steps;
+   heating follows the weather and time of day. Proposed: one demand schedule that can
+   represent either.
+2. **Size:** is 10 MW right, or should heat be large enough to force a choice between
+   heat and electricity at the evening peak (about 18 MW or more)?
+3. **Drains:** return to the deaerator (proposed) or to the condenser (simpler, but
+   wastes the heat)?
+4. **Customer condensate:** the customer's side needs its own feedwater. Proposed: a fixed
+   supply at a set temperature, not modelled further.
+5. **Priority:** when steam is short, is heat or electricity cut first?
