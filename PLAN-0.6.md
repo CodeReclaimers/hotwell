@@ -103,7 +103,7 @@ return to the deaerator):
 
 The feed valve is the limit, not the burners. Main steam used is about 0.48 kg/s per MW.
 
-**Proposed size: 10 MW of heat** (about 4.8 kg/s of main steam, 6 % of rated turbine
+**Size: 10 MW of heat** (about 4.8 kg/s of main steam, 6 % of rated turbine
 flow). It leaves margin at the 66 MW peak without resizing the plant. Transients are not
 checked yet and may set a lower limit.
 
@@ -118,7 +118,7 @@ checked yet and may set a lower limit.
   balance of heat in and steam out) and one for the drain level.
 - Heat transfer = UA x temperature difference, so fouling is a natural hidden fault.
 - Controls: supply valve holds the customer steam pressure; drain valve holds the drain
-  level. Customer demand is a schedule, as `daily_load` is.
+  level. Heat demand follows outdoor temperature (see below).
 - Trips: supply valve shuts on high customer steam pressure, on high drain level, and
   with the bus dead.
 - Candidate faults: tube fouling, tube leak (main steam into the customer's side, a
@@ -143,15 +143,24 @@ checked yet and may set a lower limit.
 5. **Losing the reboiler at full duty** removes a steam load at once, which raises drum
    pressure. Check it against DRUM_P_HI and the safety valve in both drum models.
 
-### Questions for Alan
+### Decided (Alan, 2026-12-26)
 
-1. **Process steam, heating steam, or both?** Process steam is steady with sudden steps;
-   heating follows the weather and time of day. Proposed: one demand schedule that can
-   represent either.
-2. **Size:** is 10 MW right, or should heat be large enough to force a choice between
-   heat and electricity at the evening peak (about 18 MW or more)?
-3. **Drains:** return to the deaerator (proposed) or to the condenser (simpler, but
-   wastes the heat)?
-4. **Customer condensate:** the customer's side needs its own feedwater. Proposed: a fixed
-   supply at a set temperature, not modelled further.
-5. **Priority:** when steam is short, is heat or electricity cut first?
+1. **Heating steam only for now**, no process steam.
+2. **10 MW** for now.
+3. **Drains return to the deaerator.**
+4. **Customer feedwater is a fixed supply at a set temperature**, nothing further.
+5. **When steam is short, heat is cut before electricity.**
+
+### What follows from these (proposed, to settle before building)
+
+- **Heat demand** follows outdoor temperature: zero above a balance temperature, rising
+  in proportion to 10 MW at the coldest design temperature. The scenario gives outdoor
+  temperature through the day, in the same form as `daily_load`. Demand therefore peaks
+  in the cold early morning, away from the evening electrical peak.
+- **Cutting heat first** needs an automatic action, not only a procedure. Proposed: a
+  limiter that closes the supply valve in proportion as drum pressure falls, fully shut
+  before the DRUM_P_LO setpoint (7.2 MPa) is reached. The operator also gets a heat limit,
+  like the solar limit. The band comes from transient runs in both drum models.
+- Cutting heat helps only when the plant is short of steam. It does not help a sudden
+  frequency drop while the turbine throttle still has room to open, so load shedding on
+  low frequency stays as it is.
