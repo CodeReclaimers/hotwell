@@ -35,6 +35,7 @@ from hotwell.components.pumps import (
 from hotwell.components.solar import SolarField
 from hotwell.control.loops import Commands, ControlSystem, GovernorParams
 from hotwell.control.pid import PIParams
+from hotwell.control.reboiler import LimiterParams, ReboilerController, heat_demand
 from hotwell.faults import OPTIONAL_FAULTS, PLANT_FAULT_TYPES, FaultDriver
 from hotwell.historian import Historian
 from hotwell.local import LocalIndicators, LocalReading
@@ -89,7 +90,8 @@ class Simulator:
         self.disc = Discrete()
         #: optional equipment this plant has, by config section
         self.options = {n for n, p in (("solar", self.plant.solar_params),
-                                       ("battery", self.plant.battery_params))
+                                       ("battery", self.plant.battery_params),
+                                       ("reboiler", self.plant.reboiler))
                         if p is not None}
         table = load_protection_table(protection_path, options=self.options)
         # separate transmitters: one per protection-channel condition, and the
@@ -152,6 +154,16 @@ class Simulator:
             spill_pi=_pi_params(c["hotwell_spill"]),
             spill_sp=float(c["hotwell_spill"]["setpoint"]),
         )
+        rb = self.plant.reboiler
+        if rb is not None:
+            self.control.reboiler = ReboilerController(
+                _pi_params(c["reboiler_pressure"]), rb.p.p_heat,
+                _pi_params(c["reboiler_level"]), rb.p.level_nominal,
+                LimiterParams(**c["reboiler_limiter"]),
+                rb.k_v, rb.h_in_design)
+        elif scenario is not None and scenario.daily_outdoor:
+            raise ValueError(f"{scenario.name}: daily_outdoor: this plant has no reboiler")
+        self.outdoor = 0.0   # outdoor temperature [K], set at initialisation
         self.commands = Commands(0.55, 0.85, 0.8, 0.6)
         self.last_obs: Observation | None = None
         self.last_aux: Aux | None = None
@@ -173,6 +185,14 @@ class Simulator:
     def clock_hour(self) -> float:
         """Clock time [h], 0 to 24."""
         return (self.start_hour + self.t / 3600.0) % 24.0
+
+    def _weather(self, t: float) -> None:
+        """Outdoor temperature and the heat demand it sets, at time t [s]."""
+        rp, sc = self.plant.reboiler.p, self.scenario
+        self.outdoor = (sc.outdoor_at(self.start_hour + t / 3600.0)
+                        if sc is not None and sc.daily_outdoor else rp.t_outdoor)
+        self.disc.q_heat_demand = self.disc.heat_demand_factor * heat_demand(
+            self.outdoor, rp.t_balance, rp.t_coldest, rp.q_design)
 
     def apply_actions(self, actions: dict) -> None:
         """Validate and apply an action dict (invalid entries recorded)."""
@@ -427,7 +447,10 @@ class Simulator:
         through the protection engine.)"""
         p = self.plant
         y = self.y
-        for a in (p.fw_valve, p.throttle, p.firing):
+        valves = (p.fw_valve, p.throttle, p.firing)
+        if p.reboiler is not None:
+            valves += (p.reboiler.valve,)
+        for a in valves:
             if y[a.i_x] < 0.0:
                 y[a.i_x] = 0.0
             elif y[a.i_x] > 1.0:
@@ -456,6 +479,16 @@ class Simulator:
         if self.battery is not None:
             truth["battery_power"] = self.disc.p_battery
             truth["battery_charge"] = self.battery.charge
+        rb = aux.reboiler
+        if rb is not None:
+            truth["outdoor_temp"] = self.outdoor
+            truth["reboiler_steam_flow"] = rb.m_steam
+            truth["reboiler_tube_pressure"] = rb.p_tube
+            truth["reboiler_level"] = rb.level
+            truth["heating_pressure"] = self.y[self.plant.reboiler.i_p]
+            truth["heating_flow"] = rb.m_heat
+            truth["reboiler_valve_pos"] = self.y[self.plant.reboiler.valve.i_x]
+            truth["reboiler_drain_pos"] = self.commands.rb_drain_x
         self._truth = truth
         return self.sensors.sample(self.t, truth, noisy=noisy)
 
@@ -543,6 +576,8 @@ class Simulator:
             self.battery.step(cmd if self.disc.battery_connected else 0.0)
             self.disc.p_battery = self.battery.power
         self.fault_driver.advance(self.t)
+        if self.plant.reboiler is not None:
+            self._weather(self.t + self.dt)
         # 2. controllers on previous sensed observation; the governor on the
         #    previous step's speed pickup
         cmds = self.control.update(self.last_obs.values,
@@ -582,7 +617,8 @@ class Simulator:
         # 6. historian + audit + trajectory hash
         self._record(aux, sensed)
         self.audit_acc.accumulate(aux.m_relief, self.dt, aux.m_leak, aux.m_makeup,
-                                  aux.m_spill, aux.m_shell_spill)
+                                  aux.m_spill, aux.m_shell_spill,
+                                  aux.m_da_vent + (aux.reboiler.m_leak if aux.reboiler else 0.0))
         self._hash.update(self.y.tobytes())
         self._obs_hash.update(observation_bytes(obs))
         self.last_obs = obs
@@ -685,8 +721,24 @@ class Simulator:
         da = plant.deaerator
         p_cond = plant.condenser.p_cond(m_turb, 0.0)
         h_c = sp.hf_t(sp.tsat_lowp(p_cond))
-        m_peg = da.m_pegging(m_turb, h_c, p0, sp.h_g(p0))
-        m_fw = m_turb + m_peg
+        rb = plant.reboiler
+        rb_x = rb_xd = 0.0
+        rb_fixed: dict[int, float] = {}
+        if rb is None:
+            m_peg = da.m_pegging(m_turb, h_c, p0, sp.h_g(p0))
+            m_fw = m_turb + m_peg
+        else:
+            # At drum pressure p0 the reboiler's equilibrium does not depend on the
+            # rest of the plant, so it is computed directly and held in the solve.
+            self.control.reboiler.reset()
+            self._weather(0.0)
+            q_heat = self.disc.q_heat_demand
+            y_rb = plant.registry.initial_vector()
+            rb_x, rb_xd = rb.steady_init(y_rb, p0, sp.h_g(p0), da.p.p_da, q_heat)
+            rb_fixed = {i: float(y_rb[i]) for i in (rb.valve.i_x, rb.i_p, rb.i_m)}
+            f = rb.flows(y_rb.tolist(), p0, sp.h_g(p0), da.p.p_da, q_heat, rb_xd)
+            m_peg, _ = da.pegging_and_vent(m_turb, h_c, f.m_drain, f.h_drain, p0, sp.h_g(p0))
+            m_fw = m_turb + m_peg + f.m_steam
         q_fire = m_fw * (sp.h_g(p0) - da.h_fw)
         x_fir = q_fire / (plant.eta_comb * plant.q_fuel_max)
 
@@ -699,6 +751,8 @@ class Simulator:
         y[reg.index("cp2.s")] = 0.0
         y[reg.index("fp1.s")] = 1.0
         y[reg.index("fp2.s")] = 0.0
+        for i, v in rb_fixed.items():
+            y[i] = v
         plant.drum.steady_init(y, p0, m_fw, q_fire)
         if plant.economizer is not None:
             plant.economizer.steady_init(y, m_fw, q_fire, da.h_fw)
@@ -730,8 +784,9 @@ class Simulator:
         # every unknown needs exactly one residual row (4 pump rows + slow rows +
         # 5 loop/level rows + 1 block-power row = n states + lcv_x + P_b); a
         # missing row would leave an unwritten np.empty slot below
-        assert 4 + n_slow + 6 == reg.n + 2, (
-            f"steady-state residual has {4 + n_slow + 6} rows for {reg.n + 2} unknowns")
+        assert 4 + n_slow + 6 + len(rb_fixed) == reg.n + 2, (
+            f"steady-state residual has {4 + n_slow + 6 + len(rb_fixed)} rows "
+            f"for {reg.n + 2} unknowns")
         disc = self.disc
 
         # nondimensionalize the unknowns (state spans, 1.0 for lcv, 1 MW for
@@ -753,7 +808,7 @@ class Simulator:
             p_b = u[reg.n + 1]
             set_blocks(load_w + p_solar - p_b)   # set_blocks takes the station service
             cmds = Commands(fw_cmd=yy[i_fw], throttle_cmd=yy[i_thr],
-                            firing_cmd=yy[i_fir], lcv_x=lcv)
+                            firing_cmd=yy[i_fir], lcv_x=lcv, rb_cmd=rb_x, rb_drain_x=rb_xd)
             ydot, aux = plant.deriv(yy, cmds, disc)
             r = np.empty(reg.n + 2)
             r[0:4] = ydot[pump_idx]
@@ -765,6 +820,8 @@ class Simulator:
             r[k + 3] = aux.da_level_rel / 1e-3
             r[k + 4] = (yy[i_omega] - omega0) / 1e-3
             r[k + 5] = (p_b - (load_w + p_solar - aux.p_station_service)) / 1e3
+            for j, (i, v) in enumerate(rb_fixed.items()):
+                r[k + 6 + j] = (yy[i] - v) / u_char[i]
             return r
 
         # n+2 unknowns (states + lcv_x + P_b) / n+2 residuals: the three
@@ -791,17 +848,20 @@ class Simulator:
         def _fw_flow(x: float) -> float:
             y[i_fw] = x
             return plant.deriv(y, Commands(fw_cmd=x, throttle_cmd=y[i_thr],
-                                           firing_cmd=y[i_fir], lcv_x=0.6), disc)[1].m_fw
+                                           firing_cmd=y[i_fir], lcv_x=0.6,
+                                           rb_drain_x=rb_xd), disc)[1].m_fw
 
         y[i_fw] = _valve_for(_fw_flow, m_fw, "feed valve")
 
         def _cond_flow(x: float) -> float:
             return plant.deriv(y, Commands(fw_cmd=y[i_fw], throttle_cmd=y[i_thr],
-                                           firing_cmd=y[i_fir], lcv_x=x), disc)[1].m_cond
+                                           firing_cmd=y[i_fir], lcv_x=x,
+                                           rb_drain_x=rb_xd), disc)[1].m_cond
 
         lcv0 = _valve_for(_cond_flow, m_turb, "deaerator level valve")
         _, aux0 = plant.deriv(y, Commands(fw_cmd=y[i_fw], throttle_cmd=y[i_thr],
-                                          firing_cmd=y[i_fir], lcv_x=lcv0), disc)
+                                          firing_cmd=y[i_fir], lcv_x=lcv0,
+                                          rb_drain_x=rb_xd), disc)
         u0 = np.concatenate([y, [lcv0, load_w + p_solar - aux0.p_station_service]])
         sol = root(residual, u0 / u_char, method="hybr", options={"xtol": 1e-13})
         # hybr's own success flag is not the criterion (it reports "not making
@@ -829,7 +889,8 @@ class Simulator:
         self.t = 0.0
         cmds = Commands(fw_cmd=float(self.y[i_fw]),
                         throttle_cmd=float(self.y[i_thr]),
-                        firing_cmd=float(self.y[i_fir]), lcv_x=lcv_x)
+                        firing_cmd=float(self.y[i_fir]), lcv_x=lcv_x,
+                        rb_cmd=rb_x, rb_drain_x=rb_xd)
         self.commands = cmds
         # Authoritative equilibrium gate (the T2 measure), independent of
         # hybr's progress bookkeeping above.
@@ -841,13 +902,17 @@ class Simulator:
         _, aux = plant.deriv(self.y, cmds, disc)
         self.control.drum_level.initialize(cmds.fw_cmd, plant.drum_level_measured(aux))
         if self.control.three_element:
-            # trim output at equilibrium = feed - steam = pegging flow
-            self.control.fw_trim.initialize(aux.m_fw - aux.m_throttle,
+            # trim output at equilibrium = feed - measured steam = pegging flow
+            m_rb = aux.reboiler.m_steam if aux.reboiler is not None else 0.0
+            self.control.fw_trim.initialize(aux.m_fw - aux.m_throttle - m_rb,
                                             plant.drum_level_measured(aux))
             self.control.fw_flow.sp = aux.m_fw
             self.control.fw_flow.initialize(cmds.fw_cmd, aux.m_fw)
         self.control.drum_pressure.initialize(cmds.firing_cmd, aux.p_drum)
         self.control.da_level.initialize(lcv_x, aux.da_level_rel)
+        if rb is not None:
+            self.control.reboiler.pressure.initialize(rb_x, float(self.y[rb.i_p]))
+            self.control.reboiler.level.initialize(rb_xd, rb.level(self.y.tolist()))
         # Makeup closed with I = 0, NOT initialize(0, pv): that would set
         # I = -kp*(sp - pv) and move the opening point from the setpoint up to the
         # current level (M5b gate G1 diagnosis).
@@ -892,4 +957,6 @@ class Simulator:
             aux.q_fire, aux.p_elec, aux.q_cond_duty, aux.p_damping,
             e_in=aux.m_makeup * aux.h_makeup,
             e_out=aux.m_leak * aux.h_leak
-            + (aux.m_spill + aux.m_shell_spill) * aux.h_spill)
+            + (aux.m_spill + aux.m_shell_spill) * aux.h_spill
+            + ((aux.reboiler.q + aux.reboiler.m_leak * aux.reboiler.h_drain
+                + aux.m_da_vent * aux.h_da_vent) if aux.reboiler is not None else 0.0))

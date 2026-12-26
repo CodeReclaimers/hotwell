@@ -67,6 +67,15 @@ _IDS: dict[str, int] = {
     # battery (appended; optional equipment)
     "sensor.battery_power": 1031,
     "sensor.battery_charge": 1032,
+    # reboiler (appended; optional equipment)
+    "sensor.outdoor_temp": 1033,
+    "sensor.reboiler_steam_flow": 1034,
+    "sensor.reboiler_tube_pressure": 1035,
+    "sensor.reboiler_level": 1036,
+    "sensor.heating_pressure": 1037,
+    "sensor.heating_flow": 1038,
+    "sensor.reboiler_valve_pos": 1039,
+    "sensor.reboiler_drain_pos": 1040,
     # 2000-series: load process noise (plan M4).
     "load.vital": 2000,
     "load.nonvital": 2001,

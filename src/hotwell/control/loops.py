@@ -11,6 +11,7 @@ values; the governor on its own speed pickup.
   three-element option (behind config flag) adds steam-flow feedforward with
   a feed-flow trim loop: flow demand = sensed steam flow + level-trim PI
   [kg/s], and an inner flow PI drives the valve to match sensed feed flow.
+  With the optional reboiler its main steam is added to the steam flow.
 - Drum pressure -> firing command.
 - DA level -> DA level-control valve position (direct, no actuator lag).
 - Hotwell level -> makeup valve (0.4.0 M5b) and, reverse-acting, -> spill
@@ -41,6 +42,8 @@ class Commands:
     lcv_x: float        # DA level-control valve position [-]
     mu_x: float = 0.0   # makeup valve position [-] (0.4.0 M5b; direct, no lag)
     spill_x: float = 0.0  # hotwell spill valve position [-] (direct, no lag)
+    rb_cmd: float = 0.0   # optional reboiler: supply valve command [-]
+    rb_drain_x: float = 0.0  # its drain valve position [-] (direct, no lag)
 
 
 class ControlSystem:
@@ -64,6 +67,7 @@ class ControlSystem:
         self.hotwell_level = PI(hw_pi or PIParams(0.0, 0.0, 0.0, 0.0, 1.0), hw_sp)
         # hotwell spill loop (reverse-acting); a closed-valve stub when absent
         self.hotwell_spill = PI(spill_pi or PIParams(0.0, 0.0, 0.0, 0.0, 1.0), spill_sp)
+        self.reboiler = None   # optional: hotwell.control.reboiler.ReboilerController
         self.governor_manual: float | None = None  # manual throttle cmd, None = auto
         self.three_element = three_element
         if three_element:
@@ -76,7 +80,9 @@ class ControlSystem:
                 "drum_pressure": self.drum_pressure,
                 "da_level": self.da_level,
                 "hotwell_level": self.hotwell_level,
-                "hotwell_spill": self.hotwell_spill}[name]
+                "hotwell_spill": self.hotwell_spill,
+                **({"reboiler_pressure": self.reboiler.pressure,
+                    "reboiler_level": self.reboiler.level} if self.reboiler else {})}[name]
 
     def governor_cmd(self, f_pickup: float) -> float:
         """Droop law -> throttle command [-] from the speed pickup [Hz]."""
@@ -98,7 +104,10 @@ class ControlSystem:
         self.fw_flow.mode = mode
         self.fw_flow.manual_cmd = self.drum_level.manual_cmd
         trim = self.fw_trim.update(sensed["drum_level"], dt)
-        self.fw_flow.sp = sensed["steam_flow"] + trim
+        steam = sensed["steam_flow"]
+        if self.reboiler is not None:
+            steam += sensed["reboiler_steam_flow"]
+        self.fw_flow.sp = steam + trim
         u = self.fw_flow.update(sensed["feed_flow"], dt)
         self.drum_level.output = u  # display/telemetry consistency
         return u
@@ -106,6 +115,7 @@ class ControlSystem:
     def update(self, sensed: dict[str, float], f_pickup: float, dt: float) -> Commands:
         """One 20 Hz controller pass using the previous step's sensed values and
         the governor's speed pickup [Hz]."""
+        rb = self.reboiler.update(sensed, dt) if self.reboiler is not None else (0.0, 0.0)
         return Commands(
             fw_cmd=self._fw_cmd(sensed, dt),
             throttle_cmd=self.governor_cmd(f_pickup),
@@ -113,4 +123,5 @@ class ControlSystem:
             lcv_x=self.da_level.update(sensed["da_level"], dt),
             mu_x=self.hotwell_level.update(sensed["hotwell_level"], dt),
             spill_x=self.hotwell_spill.update(sensed["hotwell_level"], dt),
+            rb_cmd=rb[0], rb_drain_x=rb[1],
         )

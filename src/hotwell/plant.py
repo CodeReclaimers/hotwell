@@ -35,6 +35,7 @@ from hotwell.components.pumps import (
     PumpUnit,
     solve_path_flow,
 )
+from hotwell.components.reboiler import Reboiler, ReboilerFlows, ReboilerParams
 from hotwell.components.solar import SolarParams
 from hotwell.components.turbine import RotorParams, Turbine, TurbineParams
 from hotwell.components.valves import Actuator, ActuatorParams, valve_flow
@@ -66,6 +67,13 @@ class Discrete:
     solar_factor: float = 1.0            # faults of the optional equipment, 1.0 = healthy
     battery_power_factor: float = 1.0
     battery_capacity_factor: float = 1.0
+    # optional reboiler; the demand is constant within a step
+    q_heat_demand: float = 0.0           # [W] what the customer asks for
+    reboiler_open: bool = True           # its supply trip valve
+    reboiler_ua_factor: float = 1.0
+    reboiler_drain_factor: float = 1.0
+    reboiler_leak: float = 0.0           # [kg/s] at full duty
+    heat_demand_factor: float = 1.0
     plant_dead: bool = False
     air_ingress: float = 0.0  # Pa added to condenser pressure (scenario hook)
     # 0.4.0 M5 hidden physical faults (hotwell.faults); 1.0 = healthy.
@@ -122,6 +130,11 @@ class Aux:
     # D2 optional economizer (0.0 when absent). q_fire above stays the TOTAL heat.
     q_eco: float = 0.0     # [W] share of q_fire absorbed by the economizer
     h_eco: float = 0.0     # [J/kg] economizer outlet = drum feed enthalpy
+    # optional reboiler (None when absent) and the deaerator vent it can open
+    reboiler: ReboilerFlows | None = None
+    q_heat: float = 0.0    # [W] heat leaving with the customer's steam
+    m_da_vent: float = 0.0  # [kg/s] steam vented from the deaerator
+    h_da_vent: float = 0.0  # [J/kg]
 
 
 def load_config(path: str | Path | None = None) -> dict:
@@ -185,6 +198,16 @@ class Plant:
             eco_p = EconomizerParams.from_config(eco_cfg)
             if eco_p.enabled:
                 self.economizer = Economizer(eco_p, reg)
+
+        # optional reboiler, same rules; its states come after the economizer's
+        self.reboiler: Reboiler | None = None
+        rb_cfg = cfg.get("reboiler")
+        if rb_cfg is not None:
+            rb_p = ReboilerParams.from_config(rb_cfg)
+            if rb_p.enabled:
+                self.reboiler = Reboiler(rb_p, reg)
+                p_d0 = cfg["design"]["p_drum"]
+                self.reboiler.finalize_design(p_d0, sp.h_g(p_d0), self.deaerator.p.p_da)
 
         # optional solar field: parameters checked whenever the section is present
         sol_cfg = cfg.get("solar")
@@ -340,9 +363,17 @@ class Plant:
         self._qw_cond = res_c.q_total
         m_cond = res_c.m_dot
 
-        m_peg = self.deaerator.m_pegging(m_cond, h_c, p_drum, h_g)
-
         da = self.deaerator
+        rb = None
+        m_vent = 0.0
+        if self.reboiler is None:
+            m_peg = da.m_pegging(m_cond, h_c, p_drum, h_g)
+        else:
+            rb = self.reboiler.flows(yl, p_drum, h_g, da.p.p_da, disc.q_heat_demand,
+                                     cmds.rb_drain_x, disc.reboiler_ua_factor,
+                                     disc.reboiler_drain_factor, disc.reboiler_leak)
+            m_peg, m_vent = da.pegging_and_vent(m_cond, h_c, rb.m_drain, rb.h_drain,
+                                                p_drum, h_g)
         da_abs = da.level_abs(yl)
         rho_da = da.rho
         m_da_ovf = da.m_overflow(da_abs)   # tank top overflow -> hotwell
@@ -377,6 +408,8 @@ class Plant:
             h_leak = sp.h_f(p_drum)
         q_fire = yl[self.firing.i_x] * (self.eta_comb * disc.eta_factor) * self.q_fuel_max
         m_s_total = m_thr + m_peg + m_relief
+        if rb is not None:
+            m_s_total += rb.m_steam
         q_eco = h_eco = 0.0
         if self.economizer is None:
             self.drum.derivatives(yl, ydot, drum_out, q_fire, m_fw, da.h_fw, m_s_total,
@@ -407,7 +440,13 @@ class Plant:
         w_t = self.turbine.specific_work(p_drum, p_cond)
         self.turbine.deriv(yl, ydot, x_thr, p_drum, p_e, w_t)
         self.condenser.deriv(yl, ydot, m_exh, m_cond, m_mu, m_spill, m_da_ovf, m_shell)
-        da.deriv(yl, ydot, m_cond, m_peg, m_fw, m_da_ovf)
+        if rb is None:
+            da.deriv(yl, ydot, m_cond, m_peg, m_fw, m_da_ovf)
+        else:
+            da.deriv(yl, ydot, m_cond, m_peg + rb.m_drain - m_vent, m_fw, m_da_ovf)
+            self.reboiler.derivatives(yl, ydot, rb)
+            self.reboiler.valve.deriv(yl, ydot, cmds.rb_cmd if disc.reboiler_open else 0.0,
+                                      "reboiler_valve" in disc.stuck)
 
         for name in PUMP_NAMES:
             self.pumps[name].deriv(yl, ydot, disc.pump_modes[name])
@@ -436,6 +475,8 @@ class Plant:
             m_spill=m_spill, h_spill=h_c, m_da_overflow=m_da_ovf,
             m_shell_spill=m_shell,
             q_eco=q_eco, h_eco=h_eco,
+            reboiler=rb, q_heat=self.reboiler.heat_out(yl, rb) if rb is not None else 0.0,
+            m_da_vent=m_vent, h_da_vent=da.h_vent,
         )
         return np.asarray(ydot), aux
 
@@ -445,6 +486,11 @@ class Plant:
         """Total tracked water inventory [kg] (drum + hotwell + DA + chest +
         fixed piping holdup)."""
         yl = y.tolist() if isinstance(y, np.ndarray) else list(y)
+        if self.reboiler is not None:
+            extra = self.economizer.mass() if self.economizer is not None else 0.0
+            return (self.drum.mass(yl) + yl[self.condenser.i_m] + yl[self.deaerator.i_m]
+                    + self.turbine.chest_holdup(yl) + self.piping_holdup + extra
+                    + self.reboiler.mass(yl))
         if self.economizer is None:
             return (self.drum.mass(yl) + yl[self.condenser.i_m] + yl[self.deaerator.i_m]
                     + self.turbine.chest_holdup(yl) + self.piping_holdup)
@@ -490,6 +536,10 @@ class Plant:
             return why
         if self.economizer is not None:
             why = self.economizer.envelope(yl, aux.p_drum)
+            if why is not None:
+                return why
+        if self.reboiler is not None:
+            why = self.reboiler.envelope(yl)
             if why is not None:
                 return why
         lo, hi = self.P_COND_FIT

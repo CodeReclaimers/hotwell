@@ -68,11 +68,15 @@ INSTRUMENT_UNITS: dict[str, Customary] = {
     "spill_flow": KLB_HR, "spill_valve_pos": PERCENT,
 }
 
+KLB_HR_1 = Customary("klb/hr", 3600.0 / KG_PER_LB / 1000.0, 0.0, 1)
 W_PER_M2 = Customary("W/m2", 1.0, 0.0, 0)
 #: the same for instruments of optional equipment
 OPTIONAL_INSTRUMENT_UNITS: dict[str, Customary] = {
     "sunlight": W_PER_M2, "solar_power": MW, "bus_load": MW,
     "battery_power": MW, "battery_charge": PERCENT,
+    "outdoor_temp": DEGF_FROM_K, "reboiler_steam_flow": KLB_HR_1,
+    "reboiler_tube_pressure": PSIG, "reboiler_level": INCHES, "heating_pressure": PSIG,
+    "heating_flow": KLB_HR_1, "reboiler_valve_pos": PERCENT, "reboiler_drain_pos": PERCENT,
 }
 
 

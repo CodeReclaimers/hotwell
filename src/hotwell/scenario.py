@@ -38,11 +38,19 @@ class Scenario:
     #: ((hour, MW), ...) from hour 0 to 24, linear between points: the load on the
     #: bus, station service included. Repeats daily; the non-vital block follows it.
     daily_load: tuple[tuple[float, float], ...] = ()
+    #: ((hour, degC), ...), same form: outdoor temperature, which sets the heat demand
+    #: on the optional reboiler. Empty: the configuration's constant temperature.
+    daily_outdoor: tuple[tuple[float, float], ...] = ()
 
     def load_at(self, hour: float) -> float:
         """Daily load [MW] at clock time `hour`."""
         hs, mws = zip(*self.daily_load, strict=True)
         return float(np.interp(hour % 24.0, hs, mws))
+
+    def outdoor_at(self, hour: float) -> float:
+        """Outdoor temperature [K] at clock time `hour`."""
+        hs, cs = zip(*self.daily_outdoor, strict=True)
+        return float(np.interp(hour % 24.0, hs, cs)) + 273.15
 
 
 def _check_cloud(scenario: str, p: dict) -> None:
@@ -58,16 +66,21 @@ def _check_cloud(scenario: str, p: dict) -> None:
         raise ValueError(f"{where}: ramp_s and duration_s must be >= 0")
 
 
-def _daily_load(scenario: str, rows, events) -> tuple[tuple[float, float], ...]:
-    pts = tuple((float(h), float(mw)) for h, mw in rows)
-    where = f"{scenario}: daily_load"
+def _daily_curve(where: str, rows, what: str) -> tuple[tuple[float, float], ...]:
+    pts = tuple((float(h), float(v)) for h, v in rows)
     hs = [h for h, _ in pts]
     if len(pts) < 2 or hs[0] != 0.0 or hs[-1] != 24.0:
         raise ValueError(f"{where}: hours must run from 0 to 24")
     if any(b <= a for a, b in zip(hs, hs[1:], strict=False)):
         raise ValueError(f"{where}: hours must be increasing")
     if pts[0][1] != pts[-1][1]:
-        raise ValueError(f"{where}: the load at 24 h must equal the load at midnight (0 h)")
+        raise ValueError(f"{where}: the {what} at 24 h must equal the {what} at midnight (0 h)")
+    return pts
+
+
+def _daily_load(scenario: str, rows, events) -> tuple[tuple[float, float], ...]:
+    where = f"{scenario}: daily_load"
+    pts = _daily_curve(where, rows, "load")
     if any(e.type == "set_load" and e.params.get("target") == "nonvital" for e in events):
         raise ValueError(f"{where}: cannot be combined with set_load on the non-vital block")
     return pts
@@ -132,6 +145,8 @@ def load_scenario(path: data.Resource) -> Scenario:
         max_t=float(raw["end"]["max_t"]),
         start_hour=start_hour,
         daily_load=daily,
+        daily_outdoor=(_daily_curve(f"{raw['name']}: daily_outdoor", raw["daily_outdoor"],
+                                    "temperature") if "daily_outdoor" in raw else ()),
     )
     if daily:
         mw = sc.load_at(start_hour)

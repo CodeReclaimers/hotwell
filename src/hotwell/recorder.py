@@ -64,7 +64,8 @@ class ActionRecorder:
         events = tuple(ScenarioEvent(r.fire_t, r.kind, r.params) for r in self.records)
         return Scenario(name=name or f"{sc.name}_recorded", seed=sc.seed, load_mw=sc.load_mw,
                         mode=sc.mode, events=events, max_t=sc.max_t,
-                        start_hour=sc.start_hour, daily_load=sc.daily_load)
+                        start_hour=sc.start_hour, daily_load=sc.daily_load,
+                        daily_outdoor=sc.daily_outdoor)
 
     def to_yaml(self, path: str | Path, name: str | None = None) -> Path:
         sc = self.to_scenario(name)
@@ -76,6 +77,8 @@ class ActionRecorder:
             doc["init"]["start_hour"] = sc.start_hour
         if sc.daily_load:
             doc["daily_load"] = [list(p) for p in sc.daily_load]
+        if sc.daily_outdoor:
+            doc["daily_outdoor"] = [list(p) for p in sc.daily_outdoor]
         p = Path(path)
         p.write_text("# Recorded by hotwell.recorder.ActionRecorder; replays bit-identically\n"
                      "# with the same plant config.\n"

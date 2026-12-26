@@ -28,6 +28,10 @@ PINNED_IDS = {
     "sensor.spill_flow": 1026, "sensor.spill_valve_pos": 1027,
     "sensor.sunlight": 1028, "sensor.solar_power": 1029, "sensor.bus_load": 1030,
     "sensor.battery_power": 1031, "sensor.battery_charge": 1032, "solar.cloud": 2002,
+    "sensor.outdoor_temp": 1033, "sensor.reboiler_steam_flow": 1034,
+    "sensor.reboiler_tube_pressure": 1035, "sensor.reboiler_level": 1036,
+    "sensor.heating_pressure": 1037, "sensor.heating_flow": 1038,
+    "sensor.reboiler_valve_pos": 1039, "sensor.reboiler_drain_pos": 1040,
     "local.drum_glass": 4000, "local.hotwell_glass": 4001, "local.da_glass": 4002,
 }
 

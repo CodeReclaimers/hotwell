@@ -88,6 +88,14 @@ QUIET_DAY_SENSOR_NOISE = {
     "bus_load": {"sigma": 5.0e4, "tau": 0.0},
     "battery_power": {"sigma": 5.0e4, "tau": 0.0},
     "battery_charge": {"sigma": 5.0e-4, "tau": 0.0},
+    "outdoor_temp": {"sigma": 0.1, "tau": 10.0},
+    "reboiler_steam_flow": {"sigma": 0.03, "tau": 0.5},
+    "reboiler_tube_pressure": {"sigma": 3.0e3, "tau": 0.5},
+    "reboiler_level": {"sigma": 2.0e-3, "tau": 1.0},
+    "heating_pressure": {"sigma": 1.0e3, "tau": 0.5},
+    "heating_flow": {"sigma": 0.03, "tau": 0.5},
+    "reboiler_valve_pos": {"sigma": 0.002, "tau": 0.0},
+    "reboiler_drain_pos": {"sigma": 0.002, "tau": 0.0},
 }
 QUIET_DAY_LOAD_NOISE = {
     "nonvital": {"sigma_w": 3.0e5, "tau": 120.0},

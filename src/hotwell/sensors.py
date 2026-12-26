@@ -111,6 +111,22 @@ OPTIONAL_INSTRUMENTS: dict[str, tuple[InstrumentSpec, ...]] = {
         InstrumentSpec("battery_charge", "-", 0.0, 1.0, 0.001,
                        "battery charge, fraction of nameplate energy"),
     ),
+    "reboiler": (
+        InstrumentSpec("outdoor_temp", "K", 223.15, 323.15, 0.1, "outdoor temperature"),
+        InstrumentSpec("reboiler_steam_flow", "kg/s", 0.0, 20.0, 0.05,
+                       "main steam flow to the reboiler"),
+        InstrumentSpec("reboiler_tube_pressure", "Pa", 0.0, 2.5e6, 5.0e3,
+                       "steam pressure in the reboiler tubes"),
+        InstrumentSpec("reboiler_level", "m", 0.0, 1.2, 1.0e-3,
+                       "reboiler drain tank level above its bottom"),
+        InstrumentSpec("heating_pressure", "Pa", 0.0, 2.0e6, 1.0e3, "heating steam pressure"),
+        InstrumentSpec("heating_flow", "kg/s", 0.0, 20.0, 0.05,
+                       "heating steam flow to the customer"),
+        InstrumentSpec("reboiler_valve_pos", "-", 0.0, 1.0, 0.005,
+                       "reboiler steam supply valve position"),
+        InstrumentSpec("reboiler_drain_pos", "-", 0.0, 1.0, 0.005,
+                       "reboiler drain valve position"),
+    ),
 }
 
 

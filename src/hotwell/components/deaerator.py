@@ -34,6 +34,7 @@ class Deaerator:
         self.t_sat = sp.tsat_lowp(params.p_da)   # [K]
         self.h_fw = sp.hf_t(self.t_sat)          # feedwater enthalpy [J/kg]
         self.rho = sp.rho_f_t(self.t_sat)        # feedwater density [kg/m3]
+        self.h_vent = sp.hg_t(self.t_sat)        # steam leaving by the vent [J/kg]
         self.i_m = reg.register("da.M", self.m_nominal(), "kg", 6.0e3)
 
     def m_nominal(self) -> float:
@@ -84,6 +85,23 @@ class Deaerator:
         if dh <= 0.0:
             return 0.0
         return m_cond_in * (self.h_fw - h_cond_in) / dh
+
+    def pegging_and_vent(self, m_cond_in: float, h_cond_in: float, m_drain: float,
+                         h_drain: float, p_drum: float, h_g_drum: float) -> tuple[float, float]:
+        """(pegging steam, vented steam) [kg/s] with hot drains returning.
+
+        The drains bring part of the heat the condensate needs, so less pegging steam
+        is drawn. When they bring more than it needs (the condensate has stopped), the
+        surplus boils off at the fixed tank pressure and is vented to atmosphere.
+        """
+        need = (max(m_cond_in, 0.0) * (self.h_fw - h_cond_in)
+                - m_drain * (h_drain - self.h_fw))               # [W]
+        if need < 0.0:
+            return 0.0, -need / (self.h_vent - self.h_fw)
+        dh = h_g_drum - self.h_fw
+        if p_drum < 2.0 * self.p.p_da or dh <= 0.0:
+            return 0.0, 0.0
+        return need / dh, 0.0
 
     def deriv(self, y: list[float], ydot: list[float], m_cond_in: float,
               m_peg: float, m_fw_out: float, m_overflow: float = 0.0) -> None:

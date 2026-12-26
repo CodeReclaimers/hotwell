@@ -149,6 +149,29 @@ battery:                  # optional battery on the bus (components/battery.py);
   tau: 0.5                # s - inverter lag
   ramp: 1.0e+5            # W/s - generator target and manual power (6 MW/min)
 
+reboiler:                 # optional reboiler for heating steam (components/reboiler.py);
+  enabled: false          # design and reasons: docs/design/reboiler.md
+  q_design: 10.0e+6       # W to the customer at full demand
+  t_balance: 288.15       # K - no heating above 15 degC outdoors
+  t_coldest: 258.15       # K - full demand at -15 degC
+  t_outdoor: 273.15       # K - 0 degC unless the scenario gives a temperature
+  p_heat: 0.6e+6          # Pa - heating steam, 159 degC
+  t_feed: 333.15          # K - customer's condensate comes back at 60 degC
+  ua: 6.667e+5            # W/K - 15 K across the tubes at full duty
+  c_shell: 18.7e+6        # J/K - about 4 t of water and 3 t of steel
+  p_tube_max: 1.7e+6      # Pa - limit of the pressure-reducing station
+  p_heat_min: 0.15e+6     # Pa - the customer draws nothing at this pressure
+  p_heat_full: 0.40e+6    # Pa - and all it asks for above this one
+  x_design: 0.6           # supply valve at full duty
+  valve_tau: 2.0          # s
+  valve_rate: 0.1         # 1/s
+  area_tank: 0.5          # m2 - drain tank: 0.5 m holds about 45 s of full flow
+  level_nominal: 0.5      # m
+  level_flood: 0.8        # m - tubes start to flood
+  level_top: 1.0          # m - no heat transfer left
+  z_lift: 14.5            # m - deaerator inlet above the tank
+  drain_capacity: 10.0    # kg/s wide open at the design point
+
 firing:
   eta_comb: 0.89          # combustion efficiency
   q_fuel_max: 280.0e+6    # W fuel heat at firing.x = 1 (249.2 MW effective max)
@@ -323,6 +346,21 @@ control:
     hi: 1.0
     t_track: 15.0         # unused with conditional anti-windup
     anti_windup: conditional  # it normally sits closed; see control/pid.py
+  reboiler_pressure:      # optional. PV: sensed heating pressure [Pa]; output: supply valve
+    kp: 1.0e-5
+    ki: 3.0e-7
+    lo: 0.0
+    hi: 1.0
+    t_track: 20.0
+  reboiler_level:         # PV: sensed drain tank level [m]; output: drain valve (reverse-acting)
+    kp: -2.0
+    ki: -0.02
+    lo: 0.0
+    hi: 1.0
+    t_track: 20.0
+  reboiler_limiter:       # heat is cut before electricity: sensed drum pressure [Pa]
+    p_start: 7.7e+6       # below this the supply valve is held partly shut
+    p_shut: 7.3e+6        # shut here, above the 7.2 MPa DRUM_P_LO alarm
   da_level:              # PV: sensed DA level rel [m]; output: LCV position
     kp: 1.5
     ki: 0.025
