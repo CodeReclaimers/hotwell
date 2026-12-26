@@ -210,20 +210,17 @@ The motor load, about 1 MW at rated flow, also leaves the bus.
    6.9 t, or 79 s at rated feed; longer at low flow), and the steam it uses comes out of
    the drum. Run this case early, in both drum models, before building the rest.
 3. **Flow solve.** `solve_path_flow` and `_split` take exactly two pumps, and half the
-   run time is spent there. See question 1.
+   run time is spent there. Settled by decision 1 below.
 4. **Three-element level control** must count the drive steam, as for the reboiler.
 5. **Existing lists.** `PUMP_NAMES`, the pump actions, the pump faults and the per-pump
    instruments name four pumps.
 
-### Questions for Alan
+### Decided (Alan, 2026-12-26)
 
-1. **A third feed pump, or make FP-2 steam-driven when the option is on?** The third pump
-   is what was first described. Making FP-2 steam-driven is proposed instead: one
-   electric and one steam pump, each able to carry full flow, is a normal arrangement; the
-   two-pump flow solve stays as it is; and the pump swap procedure needs less change. The
-   cost is that the plant then has one electric feed pump, and FP-2 has no motor current.
-2. **Automatic start** when the electric pump trips, or operator start only? Proposed:
-   operator start only at first, so the choice stays with the operator.
+1. **With the option on, FP-2 is the steam-driven pump.** No third pump. One electric and
+   one steam pump, each able to carry full flow; the two-pump flow solve stays. The plant
+   then has one electric feed pump, and FP-2 has no motor current.
+2. **Operator start only for now**, no automatic start when FP-1 trips.
 
 ## Deferred to 0.7: feed heater
 
