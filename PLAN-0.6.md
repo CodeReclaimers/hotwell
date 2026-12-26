@@ -1,7 +1,7 @@
 # hotwell 0.6: plan (DRAFT)
 
 Status: **draft, started 2026-12-26. Nothing here is approved for implementation.**
-It holds two items so far. Other candidates are in HANDOFF, "For future investigation";
+It holds three items, and one deferred to 0.7. Other candidates are in HANDOFF, "For future investigation";
 they are not part of this plan until Alan puts them here.
 
 ## Item 1: branch a run into different random futures
@@ -164,3 +164,77 @@ checked yet and may set a lower limit.
 - Cutting heat helps only when the plant is short of steam. It does not help a sudden
   frequency drop while the turbine throttle still has room to open, so load shedding on
   low frequency stays as it is.
+
+## Item 3: steam-driven feed pump
+
+**Requested by** Alan, 2026-12-26: "add the steam-driven pump and defer the feed heater".
+
+**What it is.** A feed pump turned by a small turbine instead of a motor. The turbine
+takes main steam and exhausts to the deaerator. It needs no bus power, so it can run when
+the electric pumps cannot. Optional, off by default.
+
+**Order.** Last of the three. It can move to 0.7 without holding up the others.
+
+### Steam needed
+
+From `scripts/steam_pump_sizing.py` (0.5.0, steady state, one pump carrying all the feed;
+pump efficiency 80 % and drive efficiency 50 % are assumed, not from a data sheet):
+
+| Generator | Shaft power | Steam to the drive | Extra main steam after the saving below |
+|---|---|---|---|
+| 36 MW | 0.68 MW | 2.13 kg/s | 0.30 kg/s |
+| 60 MW | 1.03 MW | 3.24 kg/s | 0.45 kg/s |
+| 66 MW | 1.09 MW | 3.45 kg/s | 0.48 kg/s |
+
+The exhaust heats the deaerator and so replaces most of its own weight in pegging steam.
+The motor load, about 1 MW at rated flow, also leaves the bus.
+
+### Proposed model
+
+- Speed is a real state: drive torque minus pump torque over inertia. The electric pumps
+  use a simple lag towards full speed instead, which cannot show overspeed.
+- Steam supply valve moved by a speed controller; the operator sets the speed.
+- Trips: overspeed, low suction margin (as the electric pumps), low steam pressure,
+  manual. **Not** tripped by a dead bus.
+- Candidate faults: supply valve sticking, speed controller drift, drive wear (more steam
+  for the same work).
+
+### Points that need care
+
+1. **The deaerator during a blackout.** With the condensate pumps stopped there is no
+   cold water to take up the exhaust heat, and the model holds deaerator pressure fixed.
+   The exhaust then needs somewhere to go: a vent to atmosphere, counted in the mass and
+   energy audits. This is the main physics question of the item.
+2. **What it gains in a blackout is limited.** A dead bus also trips the furnace, and no
+   condensate arrives. The pump can use only the water already in the deaerator (about
+   6.9 t, or 79 s at rated feed; longer at low flow), and the steam it uses comes out of
+   the drum. Run this case early, in both drum models, before building the rest.
+3. **Flow solve.** `solve_path_flow` and `_split` take exactly two pumps, and half the
+   run time is spent there. See question 1.
+4. **Three-element level control** must count the drive steam, as for the reboiler.
+5. **Existing lists.** `PUMP_NAMES`, the pump actions, the pump faults and the per-pump
+   instruments name four pumps.
+
+### Questions for Alan
+
+1. **A third feed pump, or make FP-2 steam-driven when the option is on?** The third pump
+   is what was first described. Making FP-2 steam-driven is proposed instead: one
+   electric and one steam pump, each able to carry full flow, is a normal arrangement; the
+   two-pump flow solve stays as it is; and the pump swap procedure needs less change. The
+   cost is that the plant then has one electric feed pump, and FP-2 has no motor current.
+2. **Automatic start** when the electric pump trips, or operator start only? Proposed:
+   operator start only at first, so the choice stays with the operator.
+
+## Deferred to 0.7: feed heater
+
+Alan, 2026-12-26. A normal feed heater uses steam taken partway through the turbine, and
+the present turbine is one stage with no such point. It needs:
+
+- the turbine split into sections, with an extraction pressure that follows load;
+- steam properties between 0.476 and 3 MPa, which neither fit covers;
+- output, firing, feedwater temperature and drum behaviour re-tuned and re-measured with
+  the option on.
+
+A heater fed by main steam was considered and rejected: easy to add, almost no gain in
+efficiency. Once there is an extraction, the reboiler could be supplied from it too, so
+design the two together.
