@@ -523,8 +523,7 @@ class Plant:
         return p.p_motor_rated * (0.25 + 0.75 * p_hyd / self._p_hyd_rated[name])
 
     #: 0.4.1: condenser pressure range of the low-pressure saturation fits
-    #: (steam_properties family B, 30-150 degC)
-    P_COND_FIT = (4.2e3, 476.0e3)
+    P_COND_FIT = sp.P_LOW
 
     def envelope(self, y, aux: Aux) -> str | None:
         """0.4.1: None while the accepted state is inside the physical envelope

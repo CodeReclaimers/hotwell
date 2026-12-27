@@ -7,12 +7,11 @@ Provenance: standard saturated-steam table values (Moran/Shapiro, Cengel/Boles;
 tabulations of the IAPWS formulation), typed into the generator script.
 Internal energies derived as u = h - p*v from the tabulated h and v.
 
-Validity ranges:
+Validity ranges, all checked (a value outside raises ValueError):
 - pressure family (drum): 3–12 MPa
 - temperature family (condenser/deaerator/NPSH): 30–150 degC
   (303.15–423.15 K; psat 4.2–476 kPa)
-- mid pressure family (`*_mid`, reboiler): 0.1–2.0 MPa, checked: a pressure
-  outside it raises ValueError
+- mid pressure family (`*_mid`, reboiler): 0.1–2.0 MPa
 
 Units: SI throughout — p [Pa], T [K], h/u [J/kg], v [m3/kg], rho [kg/m3],
 s [J/(kg K)].
@@ -192,6 +191,12 @@ _HG_T = (
     2331599.363875496,
 )
 
+P_DRUM = (3000000.0, 12000000.0)  # Pa, range of the drum family
+P_LOW = (4200.0, 476000.0)  # Pa, range of tsat_lowp
+# K, range of the temperature family: a little beyond its points (303.15 to 423.15 K), so
+# that every temperature tsat_lowp can return is accepted
+T_LOW = (302.9, 423.2)
+
 P_REF_MID = 500000.0  # Pa, center of mid-range log variable
 P_MID = (100000.0, 2000000.0)  # Pa, range of the mid family
 _TSAT_MID = (
@@ -238,51 +243,76 @@ def _horner(c: tuple, x: float) -> float:
     return acc
 
 
+def _outside(name: str, x: float, limits: tuple[float, float], unit: str) -> None:
+    """Every function checks its range (nan fails too): outside it a polynomial
+    gives a wrong number that looks reasonable."""
+    raise ValueError(f"{name}: {x:.6g} {unit} is outside "
+                     f"{limits[0]:.6g} to {limits[1]:.6g} {unit}")
+
+
 # ----- Family A: saturation vs pressure, valid 3e6..12e6 Pa ---------------------
 
 def tsat(p: float) -> float:
     """Saturation temperature [K] vs pressure [Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("tsat", p, P_DRUM, "Pa")
     return _horner(_TSAT, log(p / P_REF))
 
 
 def h_f(p: float) -> float:
     """Sat. liquid enthalpy [J/kg] vs pressure [Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("h_f", p, P_DRUM, "Pa")
     return _horner(_HF, log(p / P_REF))
 
 
 def h_g(p: float) -> float:
     """Sat. vapor enthalpy [J/kg] vs pressure [Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("h_g", p, P_DRUM, "Pa")
     return _horner(_HG, log(p / P_REF))
 
 
 def v_f(p: float) -> float:
     """Sat. liquid specific volume [m3/kg] vs pressure [Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("v_f", p, P_DRUM, "Pa")
     return _horner(_VF, log(p / P_REF))
 
 
 def v_g(p: float) -> float:
     """Sat. vapor specific volume [m3/kg] vs pressure [Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("v_g", p, P_DRUM, "Pa")
     return exp(_horner(_LNVG, log(p / P_REF)))
 
 
 def u_f(p: float) -> float:
     """Sat. liquid internal energy [J/kg] vs pressure [Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("u_f", p, P_DRUM, "Pa")
     return _horner(_UF, log(p / P_REF))
 
 
 def u_g(p: float) -> float:
     """Sat. vapor internal energy [J/kg] vs pressure [Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("u_g", p, P_DRUM, "Pa")
     return _horner(_UG, log(p / P_REF))
 
 
 def s_f(p: float) -> float:
     """Sat. liquid entropy [J/(kg K)] vs pressure [Pa] (3–12 MPa). 0.4.0."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("s_f", p, P_DRUM, "Pa")
     return _horner(_SF, log(p / P_REF))
 
 
 def s_g(p: float) -> float:
     """Sat. vapor entropy [J/(kg K)] vs pressure [Pa] (3–12 MPa). 0.4.0;
     fitted to s_f + h_fg/Tsat (Clausius), not to transcribed s_g."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("s_g", p, P_DRUM, "Pa")
     return _horner(_SG, log(p / P_REF))
 
 
@@ -290,37 +320,51 @@ def s_g(p: float) -> float:
 
 def dtsat_dp(p: float) -> float:
     """d(Tsat)/dp [K/Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("dtsat_dp", p, P_DRUM, "Pa")
     return _horner(_D_TSAT, log(p / P_REF)) / p
 
 
 def dh_f_dp(p: float) -> float:
     """d(h_f)/dp [J/kg/Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("dh_f_dp", p, P_DRUM, "Pa")
     return _horner(_D_HF, log(p / P_REF)) / p
 
 
 def dh_g_dp(p: float) -> float:
     """d(h_g)/dp [J/kg/Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("dh_g_dp", p, P_DRUM, "Pa")
     return _horner(_D_HG, log(p / P_REF)) / p
 
 
 def dv_f_dp(p: float) -> float:
     """d(v_f)/dp [m3/kg/Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("dv_f_dp", p, P_DRUM, "Pa")
     return _horner(_D_VF, log(p / P_REF)) / p
 
 
 def dv_g_dp(p: float) -> float:
     """d(v_g)/dp [m3/kg/Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("dv_g_dp", p, P_DRUM, "Pa")
     z = log(p / P_REF)
     return exp(_horner(_LNVG, z)) * _horner(_D_LNVG, z) / p
 
 
 def du_f_dp(p: float) -> float:
     """d(u_f)/dp [J/kg/Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("du_f_dp", p, P_DRUM, "Pa")
     return _horner(_D_UF, log(p / P_REF)) / p
 
 
 def du_g_dp(p: float) -> float:
     """d(u_g)/dp [J/kg/Pa] (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("du_g_dp", p, P_DRUM, "Pa")
     return _horner(_D_UG, log(p / P_REF)) / p
 
 
@@ -331,6 +375,8 @@ def du_g_dp(p: float) -> float:
 
 def sat_vh(p: float) -> tuple[float, ...]:
     """(v_f, v_g, h_f, h_g, dv_f_dp, dv_g_dp, dh_f_dp, dh_g_dp, dtsat_dp) (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("sat_vh", p, P_DRUM, "Pa")
     z = log(p / P_REF)
     vg = exp(_horner(_LNVG, z))
     return (_horner(_VF, z), vg, _horner(_HF, z), _horner(_HG, z),
@@ -340,6 +386,8 @@ def sat_vh(p: float) -> tuple[float, ...]:
 
 def sat_vu(p: float) -> tuple[float, ...]:
     """(v_f, v_g, u_f, u_g, dv_f_dp, dv_g_dp, du_f_dp, du_g_dp) (3–12 MPa)."""
+    if not P_DRUM[0] <= p <= P_DRUM[1]:
+        _outside("sat_vu", p, P_DRUM, "Pa")
     z = log(p / P_REF)
     vg = exp(_horner(_LNVG, z))
     return (_horner(_VF, z), vg, _horner(_UF, z), _horner(_UG, z),
@@ -351,40 +399,51 @@ def sat_vu(p: float) -> tuple[float, ...]:
 
 def psat(t: float) -> float:
     """Saturation pressure [Pa] vs temperature [K] (303.15–423.15 K)."""
+    if not T_LOW[0] <= t <= T_LOW[1]:
+        _outside("psat", t, T_LOW, "K")
     return exp(_horner(_LNPSAT, t))
 
 
 def tsat_lowp(p: float) -> float:
     """Saturation temperature [K] vs pressure [Pa] (4.2–476 kPa)."""
+    if not P_LOW[0] <= p <= P_LOW[1]:
+        _outside("tsat_lowp", p, P_LOW, "Pa")
     return _horner(_TSAT_LOW, log(p))
 
 
 def hf_t(t: float) -> float:
     """Sat. liquid enthalpy [J/kg] vs temperature [K] (303.15–423.15 K)."""
+    if not T_LOW[0] <= t <= T_LOW[1]:
+        _outside("hf_t", t, T_LOW, "K")
     return _horner(_HF_T, t)
 
 
 def rho_f_t(t: float) -> float:
     """Sat. liquid density [kg/m3] vs temperature [K] (303.15–423.15 K)."""
+    if not T_LOW[0] <= t <= T_LOW[1]:
+        _outside("rho_f_t", t, T_LOW, "K")
     return 1.0 / _horner(_VF_T, t)
 
 
 def sf_t(t: float) -> float:
     """Sat. liquid entropy [J/(kg K)] vs temperature [K] (303.15–423.15 K). 0.4.0."""
+    if not T_LOW[0] <= t <= T_LOW[1]:
+        _outside("sf_t", t, T_LOW, "K")
     return _horner(_SF_T, t)
 
 
 def hg_t(t: float) -> float:
     """Sat. vapor enthalpy [J/kg] vs temperature [K] (303.15–423.15 K). 0.4.0."""
+    if not T_LOW[0] <= t <= T_LOW[1]:
+        _outside("hg_t", t, T_LOW, "K")
     return _horner(_HG_T, t)
 
 
-# ----- Family C: saturation vs pressure, 0.1e6..2.0e6 Pa, range checked ---------
+# ----- Family C: saturation vs pressure, 0.1e6..2.0e6 Pa ------------------------
 
 def _z_mid(p: float, name: str) -> float:
-    if not P_MID[0] <= p <= P_MID[1]:      # also catches nan
-        raise ValueError(f"{name}: pressure {p:.6g} Pa is outside "
-                         f"{P_MID[0]:.3g} to {P_MID[1]:.3g} Pa")
+    if not P_MID[0] <= p <= P_MID[1]:
+        _outside(name, p, P_MID, "Pa")
     return log(p / P_REF_MID)
 
 

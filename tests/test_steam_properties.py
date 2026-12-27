@@ -177,3 +177,49 @@ def test_mid_range_refuses_pressures_outside_it():
             with pytest.raises(ValueError, match=name):
                 f(bad)
     print(f"{len(MID_FUNCS)} functions refuse 6 out-of-range pressures each")
+
+
+# ----- Range checks of the drum and low-pressure families -------------------------
+
+DRUM_FUNCS = ("tsat", "h_f", "h_g", "v_f", "v_g", "u_f", "u_g", "s_f", "s_g", "dtsat_dp",
+              "dh_f_dp", "dh_g_dp", "dv_f_dp", "dv_g_dp", "du_f_dp", "du_g_dp", "sat_vh",
+              "sat_vu")
+TEMP_FUNCS = ("psat", "hf_t", "rho_f_t", "sf_t", "hg_t")
+
+
+@pytest.mark.parametrize("names, inside, outside", [
+    (DRUM_FUNCS, (3.0e6, 12.0e6), (2.999e6, 12.01e6, 0.4e6, 0.0, -1.0, math.nan)),
+    (("tsat_lowp",), (4.2e3, 476.0e3), (4.19e3, 477.0e3, 0.0, -1.0, math.nan)),
+    (TEMP_FUNCS, (303.15, 423.15), (302.0, 424.0, 0.0, -1.0, math.nan)),
+], ids=["drum", "low-pressure", "temperature"])
+def test_other_families_refuse_values_outside_their_range(names, inside, outside):
+    for name in names:
+        f = getattr(sp, name)
+        for v in inside:
+            f(v)
+        for bad in outside:
+            with pytest.raises(ValueError, match=f"^{name}: "):
+                f(bad)
+    print(f"{len(names)} functions refuse {len(outside)} values each")
+
+
+def test_every_property_function_is_range_checked():
+    """No formula can be added without a check: nan is outside every range."""
+    names = [n for n, f in vars(sp).items()
+             if callable(f) and not n.startswith("_") and f.__module__ == sp.__name__]
+    assert set(names) == {*DRUM_FUNCS, *TEMP_FUNCS, *MID_FUNCS, "tsat_lowp"}
+    for n in names:
+        with pytest.raises(ValueError, match=f"^{n}: "):
+            getattr(sp, n)(math.nan)
+
+
+def test_low_range_limits_agree():
+    """Any pressure tsat_lowp accepts gives a temperature the others accept, and
+    the condenser's envelope limit is the same range."""
+    from hotwell.plant import Plant
+    for p in sp.P_LOW:
+        t = sp.tsat_lowp(p)
+        print(f"{p / 1e3:g} kPa -> {t:.3f} K")
+        for n in TEMP_FUNCS:
+            getattr(sp, n)(t)
+    assert Plant.P_COND_FIT == sp.P_LOW

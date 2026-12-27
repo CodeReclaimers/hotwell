@@ -5,6 +5,10 @@
 - **Steam properties from 0.1 to 2.0 MPa** (`tsat_mid`, `h_f_mid`, `h_g_mid`, `v_f_mid`,
   `v_g_mid`), for the reboiler. A pressure outside the range raises `ValueError`. The existing fits
   and all trajectories are unchanged.
+- **Every steam property function now refuses values outside its range** with a
+  `ValueError`. Before, the drum and low-pressure fits returned a wrong number: `h_f` at
+  0.4 MPa gave 925 kJ/kg, right is 605. Values inside the range are unchanged. A run that
+  leaves the range ends there as an envelope exit. No measurable cost in speed.
 - **Optional reboiler** (`reboiler` section, off by default): 10 MW of heating steam made
   with main steam, drains to the deaerator, demand from the outdoor temperature. Heat is
   cut before electricity. The standard plant's trajectories and hashes are unchanged.

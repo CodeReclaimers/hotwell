@@ -463,16 +463,11 @@ Recorded 2026-11-29 (0.4.1), not pursued:
   - Decision (Alan, 2026-12-24): leave it for now. Revisit when the plant gets a
     backup power source, such as a supplementary diesel generator or a battery
     with an inverter.
-- **Steam property ranges.** Three families: 3-12 MPa (drum), 30-150 C (condenser,
-  deaerator), and 0.1-2.0 MPa (`*_mid`, for the reboiler). Only the third checks its range.
-  The first two return a wrong number with no error outside theirs (`h_f(0.4 MPa)` gives
-  925 kJ/kg, right is 605), so do not call them from new components without checking.
-  - The first two could be checked too. `Simulator.step` catches a `ValueError` inside a
-    step and ends the run at the last valid state, so a check would not crash a run. It
-    would end a run in which an intermediate stage leaves the range but the step does not,
-    and the reason given would be less specific than the envelope guard's. Not done: Alan's
-    call. In the default suite only the two tests that force an envelope exit go out of range.
-  - No family covers 2.0 to 3.0 MPa.
+- **Steam property ranges.** Three families: 3-12 MPa (drum), 30-150 C and 4.2-476 kPa
+  (condenser, deaerator), and 0.1-2.0 MPa (`*_mid`, for the reboiler). All raise `ValueError`
+  outside their range (Alan, 2026-12-27). `Simulator.step` catches it and ends the run at the
+  last valid state, with the function and value as the reason; so a run now also ends when
+  an intermediate stage of a step leaves the range. No family covers 2.0 to 3.0 MPa.
 - **The envelope guard is a backstop.** A run that ends on it is a modelling gap
   (no carryover, dry-out or solid-drum physics), not a plant event. Consumers
   should treat it as an unusable run.
