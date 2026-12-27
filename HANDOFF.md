@@ -1,16 +1,28 @@
-# HANDOFF — hotwell 0.5.0
+# HANDOFF — hotwell 0.6.0
 
-Release 0.5.0 (2026-12-24, tag `v0.5.0`): physics corrections from the review of
-2026-12-09, separate speed transmitters, gauge glasses, and optional economizer,
-solar field and battery. Public at <https://github.com/CodeReclaimers/hotwell> (MIT),
+Release 0.6.0 (2026-12-27, tag `v0.6.0`): optional reboiler and steam-driven feed pump,
+new random futures and new events for a running simulator, and range checks on the steam
+properties. Public at <https://github.com/CodeReclaimers/hotwell> (MIT),
 installed from GitHub tags only:
-`pip install "hotwell @ git+https://github.com/CodeReclaimers/hotwell@v0.5.0"`.
+`pip install "hotwell @ git+https://github.com/CodeReclaimers/hotwell@v0.6.0"`.
 
 This file is the current state. History lives elsewhere:
 - `CHANGELOG.md` lists every change per milestone (M0–M7) and starts with upgrade notes.
 - `progress-*.md` holds per-commit logs with verbatim evidence and rejected alternatives.
 - Earlier HANDOFFs are in git: `git show v0.3.0:HANDOFF.md`, and the 0.4.0
   milestone-by-milestone diary at `git show 3e381c3:HANDOFF.md`.
+
+## 0.6.0 (2026-12-27)
+
+- **The standard plant is unchanged:** same trajectories and hashes as 0.5.0, and a 0.5.0
+  configuration file still works.
+- **Optional, off by default:** reboiler for heating steam (manual 10), steam-driven FP-2
+  (manual 11).
+- **`Simulator.reseed_future`** and **`Simulator.insert_events`**, asked for by the
+  benchmark work.
+- **Steam properties** refuse values outside their range.
+- Plan as written beforehand: `PLAN-0.6.md`. Deferred to 0.7: a feed heater, which needs a
+  turbine with an extraction.
 
 ## 0.5.0 (2026-12-24)
 
@@ -67,10 +79,11 @@ All 0.4.0 milestones are complete: M0, M1, M2, M3, M4, M4b, M5, M5b, M6, M7.
   goldens were re-pinned while the state goldens stayed unchanged.
 
 Consumers:
-- **hotwell-panel** is still pinned to `v0.3.0` (GitHub tag) and has not been migrated.
-  The list is under "Notes for the panel phase".
-- **hotwell-bench** pins a hotwell tag. Moving it to 0.5.0 is its own task: every item
-  has to be generated again.
+- **hotwell-panel** moved to 0.5.0 on 2026-12-27 (its own HANDOFF is the authority). It does
+  not know the 0.6.0 equipment. The notes under "Notes for the panel phase" were written for
+  the move from 0.3.0.
+- **hotwell-bench** pins a hotwell tag. Moving from 0.5.0 to 0.6.0 changes no
+  standard-plant trajectory; from an older pin every item has to be generated again.
 
 ## How to run
 
@@ -91,6 +104,8 @@ uv venv .venv && uv pip install -e '.[dev]'
 | `scripts/quiet_day.py [--fidelity …] [--operator closed-loop\|fixed] [--seed N]` | 24-h acceptance day |
 | `scripts/fault_detectability.py [--fidelity …] [--workers N]` | oracle-twin detectability sweep |
 | `scripts/solar_day.py day\|loss` | 24 h with solar field and battery, with plan and plot options; loss of the battery at several powers |
+| `scripts/cold_day.py` | a cold day with the reboiler, in 4 h parts |
+| `scripts/reboiler_sizing.py`, `scripts/steam_pump_sizing.py` | sizing sums made for `PLAN-0.6.md`, before the parts were built |
 | `scripts/solar_battery_sizing.py` | sizing of the solar field and battery |
 | `scripts/speed_protection.py`, `scripts/drum_level_reads.py` | transmitter comparisons |
 | `scripts/level_mode_ringdown.py` | AB + 3E slow level-mode ring-down (M4b) |
@@ -102,12 +117,18 @@ this machine.
 
 ## Test results
 
-Release run, 2026-12-24, in a new environment with the 0.5.0 package installed
-(numpy 2.5.1, scipy 1.18.0; the tests import the source tree, and the installed files
+Release run, 2026-12-27, in a new environment with the 0.6.0 package installed
+(numpy 2.5.5, scipy 1.18.1; the tests import the source tree, and the installed files
 were compared with it: identical):
 
-- Default set: `459 passed of 459 collected in 102.0 s wall, 863.7 s of tests`.
-- Slow set: `39 passed of 39 collected in 424.8 s wall, 2432.0 s of tests`.
+- Default set: `610 passed of 610 collected in 194.9 s wall, 1122.8 s of tests`.
+- Slow set: `51 passed of 51 collected in 694.6 s wall, 4071.4 s of tests`.
+- **The tables below were measured for 0.5.0 and hold for 0.6.0.** Run again for 0.6.0 and
+  compared with the saved 0.5.0 output: design point, the six golden runs, the three
+  scenarios, detectability sweep and quiet days, each in both drum models. Only wall times
+  differ.
+- Economizer, solar field and battery, all combinations in both drum models: same hashes
+  from the 0.5.0 and the 0.6.0 source (12 runs of 300 s).
 - `scripts/level_mode_ringdown.py`: ζ over the half cycle 0.434 (AB + 3E, late/first
   0.017) and 0.458 (two_state + 3E, late/first 0.038).
 - `gen_manual.py --check` exit 0. ruff: 35 findings, none new in this release.
@@ -444,7 +465,7 @@ Recorded 2026-11-29 (0.4.1), not pursued:
     which is `bus_load`; a scenario's `load_mw` is the load on the bus.
   - Losing the battery while it discharges more than about 12 MW sheds load.
   - Not built: the battery carrying the bus after a turbine trip (stage 2).
-- **Optional reboiler** (Alan, 2026-12-26; off in the standard plant; not released yet).
+- **Optional reboiler** (Alan, 2026-12-26; off in the standard plant; released in 0.6.0).
   Design, sizes, limits and measured behaviour: `docs/design/reboiler.md`; operation:
   manual 10; a cold day in 4 h parts: `scripts/cold_day.py`.
   - Same registration as the solar field and battery, under the option `reboiler`.
@@ -455,8 +476,8 @@ Recorded 2026-11-29 (0.4.1), not pursued:
     the heat or keep it on. The two reboiler trips have their own transmitters.
   - A tube leak loses plant water; the only signs are drain valve position, hotwell level
     and makeup, because the customer's water purity is not modelled.
-- **Optional steam-driven FP-2** (Alan, 2026-12-26; off in the standard plant; not released
-  yet). Design, sizes and the blackout results: `docs/design/steam-pump.md`; operation:
+- **Optional steam-driven FP-2** (Alan, 2026-12-26; off in the standard plant; released in
+  0.6.0). Design, sizes and the blackout results: `docs/design/steam-pump.md`; operation:
   manual 11.
   - Option `steam_pump`. Streams `sensor.fp2_speed`, `fp2_steam_flow`, `fp2_valve_pos`
     1041-1043.
@@ -493,7 +514,8 @@ None open for the core.
 
 ## Notes for the panel phase
 
-The panel runs 0.3.0. Migrating to 0.5.0 is a separate panel task:
+Written when the panel ran 0.3.0; it has been on 0.5.0 since 2026-12-27. From there, 0.6.0
+needs no change unless the panel is to show the new equipment.
 
 - **Replays:** 0.3.0 session logs will not replay (physics changed in 0.4.0 and 0.5.0). Re-measure
   the casualty pins from the table above; the AB column is the panel default.
@@ -503,13 +525,14 @@ The panel runs 0.3.0. Migrating to 0.5.0 is a separate panel task:
   `cp2_npsh_margin`); `OBSERVATION_SPEC` is 28 instruments, appended (0.5.0 adds `spill_flow`, `spill_valve_pos`).
 - **Optional equipment:** the panel knows nothing of the solar field and battery (five
   gauges, two lamps, a battery station, three windows); take the lists from
-  `observation_spec(cfg)` and `Simulator.options`.
+  `observation_spec(cfg)` and `Simulator.options`. The same goes for the 0.6.0 reboiler and
+  steam-driven FP-2.
 - **Mimic:** a makeup valve and a spill valve with a CST terminal.
 - **Controller stations:** two hotwell-level loop stations (`loop.hotwell_level.mode`,
   `makeup_valve.manual_cmd`; `loop.hotwell_spill.mode`, `spill_valve.manual_cmd`).
 - **Adopt** `hotwell.units` (one conversion table) and `hotwell.recorder` (replaces
   `sessionlog.py`).
-- **Pin:** bump the dependency pin to `@v0.5.0`. The README no longer suggests
+- **Pin:** bump the dependency pin to `@v0.6.0`. The README no longer suggests
   `-e ../hotwell`.
 
 Standing contract notes from phase 1, all still true:
@@ -711,6 +734,8 @@ symptom-based, and `test_manual_sync.py` forbids fault-event names in it.
 
 ## Release history (summary; full detail in CHANGELOG)
 
+- **0.6.0 (2026-12-27)** — optional reboiler and steam-driven feed pump; `reseed_future`
+  and `insert_events`; range checks on steam properties.
 - **0.5.0 (2026-12-24)** — drum, hotwell and tank physics; separate speed
   transmitters; gauge glasses; optional economizer, solar field and battery.
 - **0.4.1 (2026-11-29)** — envelope guard, safety valve on process pressure,

@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-27
+
+**Upgrade notes (read first).**
+
+- **Nothing changes for a plant without the new options.** 0.5.0 trajectories, hashes and
+  recordings still reproduce, and a 0.5.0 configuration file still works.
+- **One exception:** a run that leaves the range of the steam properties now ends there as
+  an envelope exit, where 0.5.0 could go on with wrong values.
+- The steam property functions raise `ValueError` outside their range. Code that calls them
+  directly may need to handle that.
+- Random stream IDs 1033 to 1043 are new, and 7001 is reserved.
+- Install from `git+https://github.com/CodeReclaimers/hotwell@v0.6.0`.
+
+**Changes.**
 
 - **Steam properties from 0.1 to 2.0 MPa** (`tsat_mid`, `h_f_mid`, `h_g_mid`, `v_f_mid`,
   `v_g_mid`), for the reboiler. A pressure outside the range raises `ValueError`. The existing fits

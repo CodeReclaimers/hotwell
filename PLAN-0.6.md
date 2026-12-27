@@ -1,6 +1,10 @@
-# hotwell 0.6: plan (DRAFT)
+# hotwell 0.6: plan
 
-Status: **draft, started 2026-12-26. Nothing here is approved for implementation.**
+Status: **all three items approved by Alan, built, and released in 0.6.0 (2026-12-27).** The
+text below is the plan as written before the work. For what was built see `CHANGELOG.md`,
+`docs/design/reboiler.md` and `docs/design/steam-pump.md`. One figure was corrected: item 3
+and `scripts/steam_pump_sizing.py` assume 80 % pump efficiency, the built pump has 86 %.
+
 It holds three items, and one deferred to 0.7. Other candidates are in HANDOFF, "For future investigation";
 they are not part of this plan until Alan puts them here.
 
