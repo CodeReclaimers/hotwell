@@ -45,8 +45,15 @@ class ActionRecorder:
     def __init__(self, sim: Simulator) -> None:
         self.sim = sim
         self.records: list[Record] = []
+        self._refuse_reseeded()
+
+    def _refuse_reseeded(self) -> None:
+        if self.sim.streams.salt is not None:
+            raise ValueError("cannot record after Simulator.reseed_future: a recording "
+                             "replays from the scenario's seed alone")
 
     def step(self, actions: dict | None = None):
+        self._refuse_reseeded()
         sim = self.sim
         tick = int(round(sim.t / DT))
         i0 = sim._event_idx
@@ -59,6 +66,7 @@ class ActionRecorder:
         return obs
 
     def to_scenario(self, name: str | None = None) -> Scenario:
+        self._refuse_reseeded()
         sc = self.sim.scenario
         assert sc is not None, "recording needs a scenario for seed/init/max_t"
         events = tuple(ScenarioEvent(r.fire_t, r.kind, r.params) for r in self.records)

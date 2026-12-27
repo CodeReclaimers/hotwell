@@ -284,6 +284,11 @@ class SensorBank:
         self._j += 1
         return z
 
+    def drop_drawn_ahead(self) -> None:
+        """Forget the rest of the current block; the next sample draws a new one."""
+        self._buf = np.empty((len(self.names), 0))
+        self._j = 0
+
     def sample(self, t: float, truth: dict[str, float],
                noisy: bool = True) -> dict[str, float]:
         """truth -> lag -> bias/drift -> noise -> stuck -> clamp -> quantize."""

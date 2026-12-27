@@ -672,6 +672,18 @@ class Simulator:
                 break
         return obs
 
+    def reseed_future(self, salt: int) -> None:
+        """New random draws from the next step on; the same (seed, salt) at the same
+        time gives the same future. The present is kept: plant state, noise values,
+        hashes. So copies of one run, each with its own salt, are different futures
+        of the same past.
+
+        Copy with `copy.deepcopy`; hashlib objects cannot be deep-copied, so pass
+        copies of them in its memo, and copy a `ProcedureRunner` in the same call
+        (tests/test_reseed.py, `snap`). `ActionRecorder` refuses a reseeded run."""
+        self.streams.reseed(salt)
+        self.sensors.drop_drawn_ahead()
+
     def loop_state(self) -> dict:
         """Read-only controller state for consumers that act like an operator
         (0.4.0 M6: the background-operator runner; the panel's frame.loops

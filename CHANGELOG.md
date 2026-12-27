@@ -9,6 +9,10 @@
   `ValueError`. Before, the drum and low-pressure fits returned a wrong number: `h_f` at
   0.4 MPa gave 925 kJ/kg, right is 605. Values inside the range are unchanged. A run that
   leaves the range ends there as an envelope exit. No measurable cost in speed.
+- **`Simulator.reseed_future(salt)`**: new random draws from the next step on, with the
+  past and present kept. Copies of one run with different salts are different futures of
+  it. Nothing changes for a run that does not call it. `ActionRecorder` refuses a reseeded
+  run, because a recording replays from the scenario's seed.
 - **Optional reboiler** (`reboiler` section, off by default): 10 MW of heating steam made
   with main steam, drains to the deaerator, demand from the outdoor temperature. Heat is
   cut before electricity. The standard plant's trajectories and hashes are unchanged.

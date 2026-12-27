@@ -541,6 +541,16 @@ Standing contract notes from phase 1, all still true:
 The bench should draw its own item parameters from its own seed tree, never from
 these.
 
+**Different random futures of one run** (`Simulator.reseed_future(salt)`, 2026-12-27):
+- Every stream continues from `SeedSequence([seed, id, 7001, salt])`; 7001
+  (`rng.RESEED_TAG`) must never become a stream ID.
+- Use it on the simulator, not on `StreamBank` alone: sensor noise is drawn 4096 steps
+  (204.8 s) ahead, and the method drops that block.
+- Kept: plant state, the noise values of the moment, a running procedure's delay already
+  drawn. The last call wins.
+- Copying a simulator needs the hashlib memo shown in `tests/test_reseed.py` (`snap`).
+- Not built: `insert_events` (PLAN-0.6 item 1b), a public snapshot, recording a reseeded run.
+
 **What a dump may contain** (I5):
 - `Observation` values (28 instruments), indications, and alarms;
 - or historian signals minus `hotwell.historian.TRUTH_SIGNALS` = {`m_leak`, `m_peg`,

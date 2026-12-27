@@ -92,6 +92,11 @@ _IDS: dict[str, int] = {
 #: Read-only view of the stream-name -> ID table. Append-only (see module doc).
 STREAM_IDS = MappingProxyType(_IDS)
 
+#: Marks the sequences used after `StreamBank.reseed`: [seed, id, RESEED_TAG, salt].
+#: Never a stream ID, and never 0: `SeedSequence` pads short input with zeros, so a
+#: zero tag with salt 0 would give the original stream.
+RESEED_TAG = 7001
+
 
 class StreamBank:
     """Lazily created, cached generators, one per registered stream name."""
@@ -101,6 +106,8 @@ class StreamBank:
         if seed < 0:
             raise ValueError(f"seed must be non-negative, got {seed}")
         self.seed = seed
+        #: salt of the last `reseed`, None while on the original streams
+        self.salt: int | None = None
         self._streams: dict[str, np.random.Generator] = {}
 
     def stream(self, name: str) -> np.random.Generator:
@@ -111,7 +118,24 @@ class StreamBank:
             if name not in STREAM_IDS:
                 raise KeyError(f"unknown rng stream {name!r}: register it in "
                                "hotwell.rng.STREAM_IDS (append-only)")
-            g = np.random.default_rng(
-                np.random.SeedSequence([self.seed, STREAM_IDS[name]]))
+            g = np.random.default_rng(self._sequence(name))
             self._streams[name] = g
         return g
+
+    def _sequence(self, name: str) -> np.random.SeedSequence:
+        key = [self.seed, STREAM_IDS[name]]
+        return np.random.SeedSequence(key if self.salt is None
+                                      else [*key, RESEED_TAG, self.salt])
+
+    def reseed(self, salt: int) -> None:
+        """Every stream, used already or not, starts a new sequence that depends only
+        on (seed, salt). Generators are changed in place: consumers hold them.
+        For a running simulator use `Simulator.reseed_future`, which also drops the
+        sensor noise drawn ahead."""
+        if isinstance(salt, bool) or not isinstance(salt, (int, np.integer)):
+            raise TypeError(f"salt must be an integer, got {salt!r}")
+        if salt < 0:
+            raise ValueError(f"salt must be non-negative, got {salt}")
+        self.salt = int(salt)
+        for name, g in self._streams.items():
+            g.bit_generator.state = np.random.PCG64(self._sequence(name)).state

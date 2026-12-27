@@ -82,6 +82,21 @@ events:
   - {t: 3600, type: cloud, depth: 0.6, ramp_s: 60, duration_s: 900}
 ```
 
+## Try several random futures of one run
+
+`Simulator.reseed_future(salt)` gives a running simulator new random draws from the next
+step on. Copy the run, give each copy its own salt, and compare. The copy needs one hint,
+because Python cannot deep-copy hash objects:
+
+```python
+import copy
+
+for salt in range(10):
+    c = copy.deepcopy(sim, {id(h): h.copy() for h in (sim._hash, sim._obs_hash)})
+    c.reseed_future(salt)
+    c.run(c.t + 600.0)
+```
+
 ## Run a scenario
 
 ```bash
