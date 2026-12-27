@@ -97,6 +97,15 @@ for salt in range(10):
     c.run(c.t + 600.0)
 ```
 
+`Simulator.insert_events` adds events to a run in progress, for example a fault placed
+after the copy was made:
+
+```python
+from hotwell.scenario import ScenarioEvent
+
+c.insert_events([ScenarioEvent(c.t + 60.0, "condenser_fouling", {"slope_factor": 1.5})])
+```
+
 ## Run a scenario
 
 ```bash

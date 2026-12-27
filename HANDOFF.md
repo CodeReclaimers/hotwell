@@ -549,7 +549,10 @@ these.
 - Kept: plant state, the noise values of the moment, a running procedure's delay already
   drawn. The last call wins.
 - Copying a simulator needs the hashlib memo shown in `tests/test_reseed.py` (`snap`).
-- Not built: `insert_events` (PLAN-0.6 item 1b), a public snapshot, recording a reseeded run.
+- `Simulator.insert_events(events)` adds events after the branch point, checked as at load.
+  Not checked, there or at load: the targets of `trip_pump` and `inhibit_start`, and the
+  `value` of `set_air_ingress`; a wrong one fails when the event fires.
+- Not built: a public snapshot, recording a reseeded run.
 
 **What a dump may contain** (I5):
 - `Observation` values (28 instruments), indications, and alarms;

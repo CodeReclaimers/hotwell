@@ -13,6 +13,8 @@
   past and present kept. Copies of one run with different salts are different futures of
   it. Nothing changes for a run that does not call it. `ActionRecorder` refuses a reseeded
   run, because a recording replays from the scenario's seed.
+- **`Simulator.insert_events(events)`**: adds scenario events, later than now, to a
+  running simulator, with the same checks as a scenario file. Recordings include them.
 - **Optional reboiler** (`reboiler` section, off by default): 10 MW of heating steam made
   with main steam, drains to the deaerator, demand from the outdoor temperature. Heat is
   cut before electricity. The standard plant's trajectories and hashes are unchanged.

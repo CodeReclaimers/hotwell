@@ -15,7 +15,9 @@ observations is `observation_hash`.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
+from collections.abc import Iterable
 from dataclasses import replace
 
 import numpy as np
@@ -43,7 +45,13 @@ from hotwell.plant import PUMP_NAMES, Aux, Discrete, Plant, load_config
 from hotwell.protection.interlocks import FiredAction, ProtectionEngine
 from hotwell.protection.tables import load_protection_table
 from hotwell.rng import StreamBank
-from hotwell.scenario import Scenario, ScenarioEvent, load_scenario
+from hotwell.scenario import (
+    Scenario,
+    ScenarioEvent,
+    check_daily_load_events,
+    check_event,
+    load_scenario,
+)
 from hotwell.sensors import (
     Observation,
     RejectedAction,
@@ -675,6 +683,28 @@ class Simulator:
             if obs.plant_dead or obs.envelope_exit is not None:
                 break
         return obs
+
+    def insert_events(self, events: Iterable[ScenarioEvent]) -> None:
+        """Add scenario events later than now to a running simulator. At equal times
+        the existing ones come first, then these in the order given. They pass the same
+        checks as in a scenario file; if one is refused (ValueError), none is added.
+        `self.scenario` becomes a new object, so a scenario shared with other
+        simulators does not change."""
+        sc = self.scenario
+        if sc is None:
+            raise ValueError("insert_events: this run has no scenario")
+        new = [ScenarioEvent(float(e.t), e.type, copy.deepcopy(e.params)) for e in events]
+        for e in new:
+            if not self.t < e.t < np.inf:
+                raise ValueError(f"{sc.name}: {e.type}: time {e.t} s is not after the "
+                                 f"present ({self.t:g} s)")
+            check_event(sc.name, e.type, e.params)
+            self._check_plant_has(sc.name, e)
+        if sc.daily_load:
+            check_daily_load_events(sc.name, new)
+        done, to_come = sc.events[:self._event_idx], sc.events[self._event_idx:]
+        self.scenario = replace(sc, events=(
+            *done, *sorted((*to_come, *new), key=lambda e: e.t)))
 
     def reseed_future(self, salt: int) -> None:
         """New random draws from the next step on; the same (seed, salt) at the same
