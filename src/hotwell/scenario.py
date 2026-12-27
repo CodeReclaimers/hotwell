@@ -82,9 +82,15 @@ def _daily_curve(where: str, rows, what: str) -> tuple[tuple[float, float], ...]
 def _daily_load(scenario: str, rows, events) -> tuple[tuple[float, float], ...]:
     where = f"{scenario}: daily_load"
     pts = _daily_curve(where, rows, "load")
-    if any(e.type == "set_load" and e.params.get("target") == "nonvital" for e in events):
-        raise ValueError(f"{where}: cannot be combined with set_load on the non-vital block")
+    check_daily_load_events(scenario, events)
     return pts
+
+
+def check_daily_load_events(scenario: str, events) -> None:
+    """The events a scenario with a daily load must not have."""
+    if any(e.type == "set_load" and e.params.get("target") == "nonvital" for e in events):
+        raise ValueError(f"{scenario}: daily_load: cannot be combined with set_load on the "
+                         "non-vital block")
 
 
 def _check_sensor_fault(scenario: str, p: dict) -> None:
@@ -113,23 +119,29 @@ def _check_set_load(scenario: str, p: dict) -> None:
         raise ValueError(f"{scenario}: set_load needs p0 >= 0 and ramp_s >= 0")
 
 
+def check_event(scenario: str, etype: str, params: dict) -> None:
+    """Raise ValueError on an unknown type or bad parameters. What depends on the
+    plant (its instruments and optional equipment) is checked by the Simulator."""
+    if etype not in EVENT_TYPES:
+        raise ValueError(f"{scenario}: unknown event type {etype!r}")
+    if etype == "sensor_fault":
+        _check_sensor_fault(scenario, params)
+    elif etype == "set_load":
+        _check_set_load(scenario, params)
+    elif etype == "cloud":
+        _check_cloud(scenario, params)
+    elif etype in PLANT_FAULT_TYPES:
+        check_plant_fault(scenario, etype, params)
+
+
 def load_scenario(path: data.Resource) -> Scenario:
     """Parse and validate a scenario YAML (filesystem path or packaged resource)."""
     raw = yaml.safe_load(data.read_text(path))
     events = []
     for row in raw.get("events", ()):
         etype = row["type"]
-        if etype not in EVENT_TYPES:
-            raise ValueError(f"{raw['name']}: unknown event type {etype!r}")
         params = {k: v for k, v in row.items() if k not in ("t", "type")}
-        if etype == "sensor_fault":
-            _check_sensor_fault(raw["name"], params)
-        elif etype == "set_load":
-            _check_set_load(raw["name"], params)
-        elif etype == "cloud":
-            _check_cloud(raw["name"], params)
-        elif etype in PLANT_FAULT_TYPES:
-            check_plant_fault(raw["name"], etype, params)
+        check_event(raw["name"], etype, params)
         events.append(ScenarioEvent(t=float(row["t"]), type=etype, params=params))
     events.sort(key=lambda e: e.t)
     init = raw.get("init", {})

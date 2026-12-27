@@ -43,7 +43,7 @@ from hotwell.plant import PUMP_NAMES, Aux, Discrete, Plant, load_config
 from hotwell.protection.interlocks import FiredAction, ProtectionEngine
 from hotwell.protection.tables import load_protection_table
 from hotwell.rng import StreamBank
-from hotwell.scenario import Scenario, load_scenario
+from hotwell.scenario import Scenario, ScenarioEvent, load_scenario
 from hotwell.sensors import (
     Observation,
     RejectedAction,
@@ -102,13 +102,7 @@ class Simulator:
             protected=tuple(sorted(separate | {"frequency"})),
             spec=observation_spec(cfg))
         for ev in scenario.events if scenario is not None else ():
-            if ev.type == "sensor_fault" and ev.params["target"] not in self.sensors.spec:
-                raise ValueError(f"{scenario.name}: sensor_fault: this plant has no "
-                                 f"instrument {ev.params['target']!r}")
-            section = (OPTIONAL_STUCK.get(ev.params["target"]) if ev.type == "actuator_stuck"
-                       else OPTIONAL_FAULTS.get(ev.type))
-            if section is not None and section not in self.options:
-                raise ValueError(f"{scenario.name}: {ev.type}: this plant has no {section}")
+            self._check_plant_has(scenario.name, ev)
         self.solar = (SolarField(self.plant.solar_params, self.streams, DT)
                       if self.plant.solar_params is not None else None)
         self.solar_limit = float("inf")   # operator's limit [W]
@@ -176,6 +170,16 @@ class Simulator:
         sim = cls(config, scenario=sc)
         sim.initialize_steady_state(sc.load_mw)
         return sim
+
+    def _check_plant_has(self, scenario: str, ev: ScenarioEvent) -> None:
+        """Refuse an event for an instrument or equipment this plant lacks."""
+        if ev.type == "sensor_fault" and ev.params["target"] not in self.sensors.spec:
+            raise ValueError(f"{scenario}: sensor_fault: this plant has no "
+                             f"instrument {ev.params['target']!r}")
+        section = (OPTIONAL_STUCK.get(ev.params["target"]) if ev.type == "actuator_stuck"
+                   else OPTIONAL_FAULTS.get(ev.type))
+        if section is not None and section not in self.options:
+            raise ValueError(f"{scenario}: {ev.type}: this plant has no {section}")
 
     # ------------------------------------------------------------- actions
 
