@@ -151,11 +151,12 @@ def block_equipment() -> str:
     return _table(["Equipment", "Data (baseline config)"], rows)
 
 
-#: optional equipment (config sections) and everything it brings: chapter 09, chapter 10
+#: optional equipment (config sections) and everything it brings: chapters 09 to 11
 OPTIONS = ("solar", "battery")
 REBOILER = ("reboiler",)
+STEAM_PUMP = ("steam_pump",)
 ALL_SPECS = OBSERVATION_SPEC + tuple(
-    s for o in OPTIONS + REBOILER for s in OPTIONAL_INSTRUMENTS[o])
+    s for o in OPTIONS + REBOILER + STEAM_PUMP for s in OPTIONAL_INSTRUMENTS[o])
 ALL_UNITS = {**U.INSTRUMENT_UNITS, **U.OPTIONAL_INSTRUMENT_UNITS}
 
 
@@ -192,6 +193,19 @@ def block_rb_equipment() -> str:
          f"{r['level_flood']:g} m and are covered at {r['level_top']:g} m"],
         ["Low drum pressure limiter", f"starts to shut the supply valve at "
          f"{lim['p_start'] / 1e6:g} MPa, shut at {lim['p_shut'] / 1e6:g} MPa"]])
+
+
+def block_sp_equipment() -> str:
+    cfg = load_config()
+    p, c = cfg["steam_pump"], cfg["control"]
+    return _table(["Equipment", "Data (baseline config)"], [
+        ["Pump", f"as FP-1; {p['eta_pump']:.0%} efficient at rated flow"],
+        ["Drive", f"single-stage turbine, {p['eta_drive']:.0%} of the ideal work at rated "
+         f"speed; {p['t_acc']:g} s from standstill to rated speed at rated torque, unloaded"],
+        ["Steam control valve", f"{p['x_design']:.0%} open at rated load; lag "
+         f"{p['valve_tau']:g} s, max slew {p['valve_rate']:g} /s"],
+        ["Speed controller", f"setpoint moves {c['fp2_speed_ramp']:.0%} of rated speed per "
+         f"second; {c['fp2_speed_target']:.0%} speed unless the operator changes it"]])
 
 
 def _opt_specs(options) -> list:
@@ -419,6 +433,12 @@ BLOCKS = {
     "rb_actions": lambda: block_actions(_opt_acts(REBOILER)),
     "rb_protection": lambda: block_protection(_optional_conditions(REBOILER)),
     "rb_procedures": lambda: block_procedures(_optional_procedures(REBOILER)),
+    "sp_equipment": block_sp_equipment,
+    "sp_instruments": lambda: block_instruments(_opt_specs(STEAM_PUMP)),
+    "sp_actions": lambda: block_actions(_opt_acts(STEAM_PUMP)),
+    "sp_protection": lambda: block_protection(_optional_conditions(STEAM_PUMP)),
+    "sp_procedures": lambda: block_procedures(       # a changed NOP-02, not a new one
+        {k: v for k, v in load_procedures(options=STEAM_PUMP).items() if "section" in v.raw}),
 }
 
 

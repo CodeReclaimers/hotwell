@@ -77,6 +77,7 @@ OPTIONAL_INSTRUMENT_UNITS: dict[str, Customary] = {
     "outdoor_temp": DEGF_FROM_K, "reboiler_steam_flow": KLB_HR_1,
     "reboiler_tube_pressure": PSIG, "reboiler_level": INCHES, "heating_pressure": PSIG,
     "heating_flow": KLB_HR_1, "reboiler_valve_pos": PERCENT, "reboiler_drain_pos": PERCENT,
+    "fp2_speed": PERCENT, "fp2_steam_flow": KLB_HR_1, "fp2_valve_pos": PERCENT,
 }
 
 

@@ -172,6 +172,17 @@ reboiler:                 # optional reboiler for heating steam (components/rebo
   z_lift: 14.5            # m - deaerator inlet above the tank
   drain_capacity: 10.0    # kg/s wide open at the design point
 
+steam_pump:               # optional: FP-2 driven by a small turbine, not a motor
+  enabled: false          # (components/steam_pump.py); docs/design/steam-pump.md
+  eta_pump: 0.86          # shaft to water; with a 95 % motor this is FP-1's 0.82
+  eta_drive: 0.50         # assumed: small single-stage turbine, no data sheet
+  x_design: 0.6           # control valve at rated load
+  t_acc: 5.0              # s - standstill to rated speed at rated torque, no load
+  idle: 0.25              # share of rated power at zero flow, as for the motors
+  friction: 0.02          # bearings, share of rated torque
+  valve_tau: 0.5          # s
+  valve_rate: 0.5         # 1/s
+
 firing:
   eta_comb: 0.89          # combustion efficiency
   q_fuel_max: 280.0e+6    # W fuel heat at firing.x = 1 (249.2 MW effective max)
@@ -361,6 +372,14 @@ control:
   reboiler_limiter:       # heat is cut before electricity: sensed drum pressure [Pa]
     p_start: 7.7e+6       # below this the supply valve is held partly shut
     p_shut: 7.3e+6        # shut here, above the 7.2 MPa DRUM_P_LO alarm
+  fp2_speed:              # optional. PV: sensed FP-2 speed [fraction of rated]; output:
+    kp: 3.0               # the steam drive's control valve
+    ki: 0.6
+    lo: 0.0
+    hi: 1.0
+    t_track: 5.0
+  fp2_speed_target: 1.0   # operator's speed at the start
+  fp2_speed_ramp: 0.05    # 1/s - standstill to rated speed in 20 s
   da_level:              # PV: sensed DA level rel [m]; output: LCV position
     kp: 1.5
     ki: 0.025

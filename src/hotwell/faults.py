@@ -33,6 +33,8 @@ Optional equipment (refused by a plant without it):
                          asks for
   trip_reboiler          optional reason; its steam supply shuts at once
   actuator_stuck         target reboiler_valve
+  steam_pump_wear        eta_factor > 0; work per kg of steam in the FP-2 drive * f
+  actuator_stuck         target fp2_valve
 All factor faults take optional ramp_s.
 
 A stuck actuator's position stays where it was; the controller's output keeps
@@ -63,6 +65,7 @@ FACTOR_FAULTS: dict[str, tuple[str, tuple[str, ...] | None, str]] = {
     "reboiler_drain_restriction": ("reboiler_drain_factor", None, "cv_factor"),
     "reboiler_tube_leak": ("reboiler_leak", None, "m_dot_design"),
     "heat_demand_change": ("heat_demand_factor", None, "demand_factor"),
+    "steam_pump_wear": ("drive_eta_factor", None, "eta_factor"),
 }
 #: events that need optional equipment -> its config section
 OPTIONAL_FAULTS = {"solar_degrade": "solar", "battery_power_loss": "battery",
@@ -70,10 +73,11 @@ OPTIONAL_FAULTS = {"solar_degrade": "solar", "battery_power_loss": "battery",
                    "cloud": "solar",
                    "reboiler_fouling": "reboiler", "reboiler_drain_restriction": "reboiler",
                    "reboiler_tube_leak": "reboiler", "heat_demand_change": "reboiler",
-                   "trip_reboiler": "reboiler"}
-STUCK_TARGETS = ("fw_valve", "throttle", "firing", "da_lcv", "makeup_valve", "reboiler_valve")
+                   "trip_reboiler": "reboiler", "steam_pump_wear": "steam_pump"}
+STUCK_TARGETS = ("fw_valve", "throttle", "firing", "da_lcv", "makeup_valve", "reboiler_valve",
+                 "fp2_valve")
 #: stuck targets that need optional equipment -> its config section
-OPTIONAL_STUCK = {"reboiler_valve": "reboiler"}
+OPTIONAL_STUCK = {"reboiler_valve": "reboiler", "fp2_valve": "steam_pump"}
 #: factor faults whose factor may be zero
 MAY_BE_ZERO = ("tube_leak", "reboiler_tube_leak", "heat_demand_change")
 #: direct-command valves: sticking holds the command (no position state)

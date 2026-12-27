@@ -32,6 +32,7 @@ PINNED_IDS = {
     "sensor.reboiler_tube_pressure": 1035, "sensor.reboiler_level": 1036,
     "sensor.heating_pressure": 1037, "sensor.heating_flow": 1038,
     "sensor.reboiler_valve_pos": 1039, "sensor.reboiler_drain_pos": 1040,
+    "sensor.fp2_speed": 1041, "sensor.fp2_steam_flow": 1042, "sensor.fp2_valve_pos": 1043,
     "local.drum_glass": 4000, "local.hotwell_glass": 4001, "local.da_glass": 4002,
 }
 

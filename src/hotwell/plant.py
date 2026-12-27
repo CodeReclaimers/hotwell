@@ -6,7 +6,7 @@ All units SI: Pa, kg, kg/s, J, K, W, rad/s, m.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +37,7 @@ from hotwell.components.pumps import (
 )
 from hotwell.components.reboiler import Reboiler, ReboilerFlows, ReboilerParams
 from hotwell.components.solar import SolarParams
+from hotwell.components.steam_pump import DriveFlows, SteamDrive, SteamPumpParams
 from hotwell.components.turbine import RotorParams, Turbine, TurbineParams
 from hotwell.components.valves import Actuator, ActuatorParams, valve_flow
 from hotwell.control.loops import Commands
@@ -74,6 +75,7 @@ class Discrete:
     reboiler_drain_factor: float = 1.0
     reboiler_leak: float = 0.0           # [kg/s] at full duty
     heat_demand_factor: float = 1.0
+    drive_eta_factor: float = 1.0        # optional steam drive of FP-2
     plant_dead: bool = False
     air_ingress: float = 0.0  # Pa added to condenser pressure (scenario hook)
     # 0.4.0 M5 hidden physical faults (hotwell.faults); 1.0 = healthy.
@@ -132,6 +134,7 @@ class Aux:
     h_eco: float = 0.0     # [J/kg] economizer outlet = drum feed enthalpy
     # optional reboiler (None when absent) and the deaerator vent it can open
     reboiler: ReboilerFlows | None = None
+    fp2_drive: DriveFlows | None = None   # optional steam drive of FP-2
     q_heat: float = 0.0    # [W] heat leaving with the customer's steam
     m_da_vent: float = 0.0  # [kg/s] steam vented from the deaerator
     h_da_vent: float = 0.0  # [J/kg]
@@ -165,13 +168,18 @@ class Plant:
 
         # pumps
         pc = cfg["pumps"]
+        sd_cfg = cfg.get("steam_pump")
+        steam_p = SteamPumpParams.from_config(sd_cfg) if sd_cfg is not None else None
+        if steam_p is not None and not steam_p.enabled:
+            steam_p = None
         cp = PumpParams(**pc["condensate"])
         fp = PumpParams(**pc["feed"])
         self.pumps = {
             "cp1": PumpUnit("cp1", cp, reg, 1.0),
             "cp2": PumpUnit("cp2", cp, reg, 0.0),
             "fp1": PumpUnit("fp1", fp, reg, 1.0),
-            "fp2": PumpUnit("fp2", fp, reg, 0.0),
+            "fp2": PumpUnit("fp2", replace(fp, i_rated=0.0, p_motor_rated=0.0)
+                            if steam_p is not None else fp, reg, 0.0),
         }
 
         dr = cfg["drum"]
@@ -208,6 +216,11 @@ class Plant:
                 self.reboiler = Reboiler(rb_p, reg)
                 p_d0 = cfg["design"]["p_drum"]
                 self.reboiler.finalize_design(p_d0, sp.h_g(p_d0), self.deaerator.p.p_da)
+
+        # optional steam drive of FP-2; sized below, once the pump's rating is known
+        self.steam_drive: SteamDrive | None = None
+        if steam_p is not None:
+            self.steam_drive = SteamDrive(steam_p, reg, self.pumps["fp2"].i_s)
 
         # optional solar field: parameters checked whenever the section is present
         sol_cfg = cfg.get("solar")
@@ -256,6 +269,10 @@ class Plant:
             h_rated = p.h0 - p.k * p.q_rated * p.q_rated
             rho = 992.0 if name.startswith("cp") else rho_da
             self._p_hyd_rated[name] = rho * G * h_rated * p.q_rated
+
+        if self.steam_drive is not None:
+            self.steam_drive.finalize_design(self._p_hyd_rated["fp2"],
+                                             cfg["design"]["p_drum"], self.deaerator.p.p_da)
 
         self.n_states = reg.n
 
@@ -364,17 +381,27 @@ class Plant:
         m_cond = res_c.m_dot
 
         da = self.deaerator
-        rb = None
+        rb = drv = None
         m_vent = 0.0
-        if self.reboiler is None:
+        if self.steam_drive is not None:
+            drv = self.steam_drive.flows(
+                yl, p_drum, h_g, disc.pump_modes["fp2"] in (MODE_STARTING, MODE_RUNNING),
+                disc.drive_eta_factor)
+        if self.reboiler is None and drv is None:
             m_peg = da.m_pegging(m_cond, h_c, p_drum, h_g)
         else:
-            rb = self.reboiler.flows(yl, p_drum, h_g, da.p.p_da, disc.q_heat_demand,
-                                     cmds.rb_drain_x, disc.reboiler_ua_factor,
-                                     disc.reboiler_drain_factor, disc.reboiler_leak,
-                                     is_open=disc.reboiler_open)
-            m_peg, m_vent = da.pegging_and_vent(m_cond, h_c, rb.m_drain, rb.h_drain,
-                                                p_drum, h_g)
+            m_hot = h_hot = 0.0        # hot water and steam returned to the deaerator
+            if self.reboiler is not None:
+                rb = self.reboiler.flows(yl, p_drum, h_g, da.p.p_da, disc.q_heat_demand,
+                                         cmds.rb_drain_x, disc.reboiler_ua_factor,
+                                         disc.reboiler_drain_factor, disc.reboiler_leak,
+                                         is_open=disc.reboiler_open)
+                m_hot, h_hot = rb.m_drain, rb.h_drain
+            if drv is not None and drv.m_steam > 0.0:
+                m = m_hot + drv.m_steam
+                h_hot = (m_hot * h_hot + drv.m_steam * drv.h_exh) / m
+                m_hot = m
+            m_peg, m_vent = da.pegging_and_vent(m_cond, h_c, m_hot, h_hot, p_drum, h_g)
         da_abs = da.level_abs(yl)
         rho_da = da.rho
         m_da_ovf = da.m_overflow(da_abs)   # tank top overflow -> hotwell
@@ -411,6 +438,8 @@ class Plant:
         m_s_total = m_thr + m_peg + m_relief
         if rb is not None:
             m_s_total += rb.m_steam
+        if drv is not None:
+            m_s_total += drv.m_steam
         q_eco = h_eco = 0.0
         if self.economizer is None:
             self.drum.derivatives(yl, ydot, drum_out, q_fire, m_fw, da.h_fw, m_s_total,
@@ -441,16 +470,20 @@ class Plant:
         w_t = self.turbine.specific_work(p_drum, p_cond)
         self.turbine.deriv(yl, ydot, x_thr, p_drum, p_e, w_t)
         self.condenser.deriv(yl, ydot, m_exh, m_cond, m_mu, m_spill, m_da_ovf, m_shell)
-        if rb is None:
+        if rb is None and drv is None:
             da.deriv(yl, ydot, m_cond, m_peg, m_fw, m_da_ovf)
         else:
-            da.deriv(yl, ydot, m_cond, m_peg + rb.m_drain - m_vent, m_fw, m_da_ovf)
+            da.deriv(yl, ydot, m_cond, m_peg + m_hot - m_vent, m_fw, m_da_ovf)
+        if rb is not None:
             self.reboiler.derivatives(yl, ydot, rb)
             self.reboiler.valve.deriv(yl, ydot, cmds.rb_cmd if disc.reboiler_open else 0.0,
                                       "reboiler_valve" in disc.stuck)
 
         for name in PUMP_NAMES:
             self.pumps[name].deriv(yl, ydot, disc.pump_modes[name])
+        if drv is not None:       # replaces the motor's speed lag set just above
+            self.steam_drive.deriv(yl, ydot, drv, rho_da * G * res_f.head * res_f.q[1])
+            self.steam_drive.valve.deriv(yl, ydot, cmds.fp2_cmd, "fp2_valve" in disc.stuck)
         rf, st = disc.rate_factor, disc.stuck
         self.fw_valve.deriv(yl, ydot, cmds.fw_cmd, "fw_valve" in st, rf["fw_valve"])
         self.throttle.deriv(yl, ydot, cmds.throttle_cmd, "throttle" in st, rf["throttle"])
@@ -477,7 +510,7 @@ class Plant:
             m_shell_spill=m_shell,
             q_eco=q_eco, h_eco=h_eco,
             reboiler=rb, q_heat=self.reboiler.heat_out(yl, rb) if rb is not None else 0.0,
-            m_da_vent=m_vent, h_da_vent=da.h_vent,
+            m_da_vent=m_vent, h_da_vent=da.h_vent, fp2_drive=drv,
         )
         return np.asarray(ydot), aux
 

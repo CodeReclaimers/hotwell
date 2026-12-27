@@ -25,6 +25,14 @@
     target `reboiler_valve`. A plant without the reboiler refuses them.
   - Protection action `trip_reboiler`. Audit: water lost to the customer or vented is
     `mass_other_integrated`.
+- **Optional steam-driven feed pump** (`steam_pump` section, off by default): FP-2 is
+  turned by a small turbine on main steam, exhausting to the deaerator, and keeps running
+  when the bus dies. The standard plant's trajectories and hashes are unchanged.
+  - Three instruments, three actions, trips `FP2_OVERSPEED` and `FP2_STEAM_LO`, its own
+    version of NOP-02, manual chapter 11, design note `docs/design/steam-pump.md`.
+  - Events `steam_pump_wear`, and `actuator_stuck` with target `fp2_valve`. A plant
+    without the drive refuses them.
+  - With the option on, `trips.reset` cannot bring back a dead bus.
 
 ## 0.5.0 — 2026-12-24
 

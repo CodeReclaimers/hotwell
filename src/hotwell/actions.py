@@ -109,6 +109,14 @@ OPTIONAL_ACTIONS: dict[str, tuple[ActionSpec, ...]] = {
         ActionSpec("reboiler_drain.manual_cmd", "float", 0.0, 1.0,
                    "reboiler drain valve manual command", "reboiler_level loop in manual"),
     ),
+    "steam_pump": (
+        ActionSpec("fp2.speed", "float", 0.9, 1.05,
+                   "FP-2 speed, fraction of rated", "always"),
+        ActionSpec("loop.fp2_speed.mode", "str", None, None,
+                   "FP-2 speed (steam control valve) loop auto|manual", "always"),
+        ActionSpec("fp2_valve.manual_cmd", "float", 0.0, 1.0,
+                   "FP-2 steam control valve manual command", "fp2_speed loop in manual"),
+    ),
 }
 
 _SCHEMA_BY_KEY = {s.key: s for s in ACTION_SCHEMA}

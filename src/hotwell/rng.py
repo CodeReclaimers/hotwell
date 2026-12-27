@@ -76,6 +76,10 @@ _IDS: dict[str, int] = {
     "sensor.heating_flow": 1038,
     "sensor.reboiler_valve_pos": 1039,
     "sensor.reboiler_drain_pos": 1040,
+    # steam-driven feed pump (appended; optional equipment)
+    "sensor.fp2_speed": 1041,
+    "sensor.fp2_steam_flow": 1042,
+    "sensor.fp2_valve_pos": 1043,
     # 2000-series: load process noise (plan M4).
     "load.vital": 2000,
     "load.nonvital": 2001,

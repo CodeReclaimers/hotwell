@@ -455,6 +455,15 @@ Recorded 2026-11-29 (0.4.1), not pursued:
     the heat or keep it on. The two reboiler trips have their own transmitters.
   - A tube leak loses plant water; the only signs are drain valve position, hotwell level
     and makeup, because the customer's water purity is not modelled.
+- **Optional steam-driven FP-2** (Alan, 2026-12-26; off in the standard plant; not released
+  yet). Design, sizes and the blackout results: `docs/design/steam-pump.md`; operation:
+  manual 11.
+  - Option `steam_pump`. Streams `sensor.fp2_speed`, `fp2_steam_flow`, `fp2_valve_pos`
+    1041-1043.
+  - `fp2_current` stays zero; `steam_flow` stays the turbine alone.
+  - A blackout with FP-2 running does not end the run: `plant_dead` waits until it stops.
+    With FP-2 at rest the run ends at once, as in the standard plant.
+  - Not built, by decision: automatic start when FP-1 trips.
 - **A master fuel trip does not trip the turbine** (review item V06b). The
   turbine keeps running on the steam stored in the drum until one of its own
   trips acts. Many real units trip the turbine as well. Here that would open the
@@ -534,6 +543,7 @@ Standing contract notes from phase 1, all still true:
 | `sensor.sunlight`, `solar_power`, `bus_load`, `battery_power`, `battery_charge` (optional equipment) | 1028–1032 |
 | `load.vital`, `load.nonvital` | 2000, 2001 |
 | `sensor.outdoor_temp`, `reboiler_steam_flow`, `reboiler_tube_pressure`, `reboiler_level`, `heating_pressure`, `heating_flow`, `reboiler_valve_pos`, `reboiler_drain_pos` (optional equipment) | 1033–1040 |
+| `sensor.fp2_speed`, `fp2_steam_flow`, `fp2_valve_pos` (optional equipment) | 1041–1043 |
 | `solar.cloud` | 2002 |
 | `operator` (ProcedureRunner reaction delays) | 3000 |
 | `local.drum_glass`, `local.hotwell_glass`, `local.da_glass` | 4000–4002 |
@@ -586,6 +596,8 @@ Noise is a config (plant) property: set it through the config dict, not the scen
 | `reboiler_tube_leak` (needs `reboiler`) | — | m_dot_design [kg/s] |
 | `heat_demand_change` (needs `reboiler`) | — | demand_factor |
 | `actuator_stuck` on `reboiler_valve` (needs `reboiler`) | reboiler_valve | optional t_end |
+| `steam_pump_wear` (needs `steam_pump`) | — | eta_factor |
+| `actuator_stuck` on `fp2_valve` (needs `steam_pump`) | fp2_valve | optional t_end |
 
 All of these take an optional `ramp_s`. `trip_battery`, `trip_reboiler` and `cloud`
 are events for the optional equipment; a plant without it refuses these and the faults

@@ -127,6 +127,13 @@ OPTIONAL_INSTRUMENTS: dict[str, tuple[InstrumentSpec, ...]] = {
         InstrumentSpec("reboiler_drain_pos", "-", 0.0, 1.0, 0.005,
                        "reboiler drain valve position"),
     ),
+    "steam_pump": (
+        InstrumentSpec("fp2_speed", "-", 0.0, 1.3, 0.001, "FP-2 speed, fraction of rated"),
+        InstrumentSpec("fp2_steam_flow", "kg/s", 0.0, 10.0, 0.02,
+                       "main steam flow to the FP-2 drive"),
+        InstrumentSpec("fp2_valve_pos", "-", 0.0, 1.0, 0.005,
+                       "FP-2 drive steam control valve position"),
+    ),
 }
 
 

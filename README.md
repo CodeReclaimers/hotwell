@@ -72,6 +72,10 @@ Optional equipment is off in the standard plant and has its own section:
   scenario: hours and °C). Heat is cut before electricity when drum pressure falls. It adds
   eight instruments, six actions, six alarm windows and procedure NOP-06; see
   [chapter 10](docs/manual/10-reboiler.md). `scripts/cold_day.py` runs a cold day.
+- `steam_pump`: FP-2 driven by a small steam turbine instead of a motor, so it keeps running
+  when the bus is dead. The operator starts it and sets its speed (`fp2.speed`). It adds
+  three instruments, three actions and two trips; see
+  [chapter 11](docs/manual/11-steam-driven-feed-pump.md).
 
 A scenario can set the clock and a load that follows it:
 

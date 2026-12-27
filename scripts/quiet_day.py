@@ -96,6 +96,9 @@ QUIET_DAY_SENSOR_NOISE = {
     "heating_flow": {"sigma": 0.03, "tau": 0.5},
     "reboiler_valve_pos": {"sigma": 0.002, "tau": 0.0},
     "reboiler_drain_pos": {"sigma": 0.002, "tau": 0.0},
+    "fp2_speed": {"sigma": 5.0e-4, "tau": 0.0},
+    "fp2_steam_flow": {"sigma": 0.02, "tau": 0.5},
+    "fp2_valve_pos": {"sigma": 0.002, "tau": 0.0},
 }
 QUIET_DAY_LOAD_NOISE = {
     "nonvital": {"sigma_w": 3.0e5, "tau": 120.0},

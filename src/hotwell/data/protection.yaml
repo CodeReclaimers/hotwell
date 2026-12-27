@@ -122,3 +122,10 @@ optional:
        channel: protection}
     - {id: HEAT_P_LO,   signal: heating_pressure, op: lt, setpoint: 0.50e+6, delay: 30.0,
        latching: false, actions: [alarm], label: ["HEATING STM", "PRESS LOW"]}
+  steam_pump:
+    - {id: FP2_OVERSPEED, signal: fp2_speed, op: gt, setpoint: 1.15, delay: 0.0,
+       latching: true,  actions: [trip_pump], target: fp2, label: ["FP-2 DRIVE", "OVERSPEED"],
+       channel: protection}
+    # below this the drive cannot be relied on, and it would empty the drum of steam
+    - {id: FP2_STEAM_LO,  signal: drum_pressure, op: lt, setpoint: 4.0e+6, delay: 5.0,
+       latching: true,  actions: [trip_pump], target: fp2, label: ["FP-2 DRIVE", "STEAM LOW"]}

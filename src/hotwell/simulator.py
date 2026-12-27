@@ -38,6 +38,7 @@ from hotwell.components.solar import SolarField
 from hotwell.control.loops import Commands, ControlSystem, GovernorParams
 from hotwell.control.pid import PIParams
 from hotwell.control.reboiler import LimiterParams, ReboilerController, heat_demand
+from hotwell.control.steam_pump import SpeedController
 from hotwell.faults import OPTIONAL_FAULTS, OPTIONAL_STUCK, PLANT_FAULT_TYPES, FaultDriver
 from hotwell.historian import Historian
 from hotwell.local import LocalIndicators, LocalReading
@@ -99,7 +100,8 @@ class Simulator:
         #: optional equipment this plant has, by config section
         self.options = {n for n, p in (("solar", self.plant.solar_params),
                                        ("battery", self.plant.battery_params),
-                                       ("reboiler", self.plant.reboiler))
+                                       ("reboiler", self.plant.reboiler),
+                                       ("steam_pump", self.plant.steam_drive))
                         if p is not None}
         table = load_protection_table(protection_path, options=self.options)
         # separate transmitters: one per protection-channel condition, and the
@@ -166,6 +168,10 @@ class Simulator:
                 rb.k_v, rb.h_in_design)
         elif scenario is not None and scenario.daily_outdoor:
             raise ValueError(f"{scenario.name}: daily_outdoor: this plant has no reboiler")
+        if self.plant.steam_drive is not None:
+            self.control.fp2 = SpeedController(_pi_params(c["fp2_speed"]),
+                                               float(c["fp2_speed_target"]),
+                                               float(c["fp2_speed_ramp"]))
         self.outdoor = 0.0   # outdoor temperature [K], set at initialisation
         self.commands = Commands(0.55, 0.85, 0.8, 0.6)
         self.last_obs: Observation | None = None
@@ -230,8 +236,12 @@ class Simulator:
                     self._reject(key, value, f"{pump} is {mode}, not stopped")
                 elif pump in disc.start_inhibited:
                     self._reject(key, value, f"{pump} start inhibited")
-                elif not disc.breaker_closed:
+                elif not disc.breaker_closed and not self._by_steam(pump):
                     self._reject(key, value, "bus deenergized")
+                elif self._by_steam(pump) and (latched := [
+                        c.id for c in self.engine.table.conditions
+                        if c.target == pump and self.engine.states[c.id].latched]):
+                    self._reject(key, value, f"trip latched: {', '.join(latched)}")
                 elif value:
                     disc.pump_modes[pump] = MODE_STARTING
             else:
@@ -287,6 +297,10 @@ class Simulator:
             self._manual_cmd("reboiler_pressure", key, value)
         elif key == "reboiler_drain.manual_cmd":
             self._manual_cmd("reboiler_level", key, value)
+        elif key == "fp2.speed":
+            ctl.fp2.target = float(value)
+        elif key == "fp2_valve.manual_cmd":
+            self._manual_cmd("fp2_speed", key, value)
         elif key.startswith("loop."):
             ctl.loop(key.split(".")[1]).mode = value
         elif key == "fw_valve.manual_cmd":
@@ -349,8 +363,11 @@ class Simulator:
         self.engine.reset(self.t, self.last_obs.values, self._channels())
         latched = [c for c in self.engine.table.conditions
                    if self.engine.states[c.id].latched]
-        self.disc.mft = any("mft" in c.actions for c in latched)
-        self.disc.turbine_trip = any("turbine_trip" in c.actions for c in latched)
+        # A plant running on its steam-driven pump alone has no power to restart: a dead
+        # bus stays dead. (Without that pump the run has ended by then.)
+        dead = not self.disc.breaker_closed and self.plant.steam_drive is not None
+        self.disc.mft = dead or any("mft" in c.actions for c in latched)
+        self.disc.turbine_trip = dead or any("turbine_trip" in c.actions for c in latched)
         if not self.disc.turbine_trip:
             self.disc.breaker_closed = True
         for p in PUMP_NAMES:
@@ -414,6 +431,10 @@ class Simulator:
             self.disc.reboiler_open = False
             self.engine.record_external_trip(self.t, f"REBOILER_TRIP:{reason}")
 
+    def _by_steam(self, pump: str) -> bool:
+        """Driven by steam: needs no bus."""
+        return pump == "fp2" and self.plant.steam_drive is not None
+
     def _trip_pump(self, pump: str, reason: str) -> None:
         if self.disc.pump_modes[pump] in (MODE_STARTING, MODE_RUNNING):
             self.disc.pump_modes[pump] = MODE_TRIPPED
@@ -463,7 +484,8 @@ class Simulator:
         if self.plant.reboiler is not None:
             self._trip_reboiler("bus_dead")
         for p in PUMP_NAMES:
-            self._trip_pump(p, "bus_dead")
+            if not self._by_steam(p):
+                self._trip_pump(p, "bus_dead")
         if not self.disc.mft:
             self.engine.record_external_trip(self.t, "MFT:bus_dead")
             self._do_mft()
@@ -493,6 +515,8 @@ class Simulator:
         valves = (p.fw_valve, p.throttle, p.firing)
         if p.reboiler is not None:
             valves += (p.reboiler.valve,)
+        if p.steam_drive is not None:
+            valves += (p.steam_drive.valve,)
         for a in valves:
             if y[a.i_x] < 0.0:
                 y[a.i_x] = 0.0
@@ -502,7 +526,8 @@ class Simulator:
             pu = p.pumps[name]
             if y[pu.i_s] < 0.0:
                 y[pu.i_s] = 0.0
-            if self.disc.pump_modes[name] == MODE_STARTING and y[pu.i_s] >= 0.95:
+            if self.disc.pump_modes[name] == MODE_STARTING and y[pu.i_s] >= (
+                    0.95 * self.control.fp2.target if self._by_steam(name) else 0.95):
                 self.disc.pump_modes[name] = MODE_RUNNING
         all_pumps_stopped = all(
             self.disc.pump_modes[n] in (MODE_STOPPED, MODE_TRIPPED)
@@ -532,6 +557,10 @@ class Simulator:
             truth["heating_flow"] = rb.m_heat
             truth["reboiler_valve_pos"] = self.y[self.plant.reboiler.valve.i_x]
             truth["reboiler_drain_pos"] = self.commands.rb_drain_x
+        if aux.fp2_drive is not None:
+            truth["fp2_speed"] = self.y[self.plant.pumps["fp2"].i_s]
+            truth["fp2_steam_flow"] = aux.fp2_drive.m_steam
+            truth["fp2_valve_pos"] = self.y[self.plant.steam_drive.valve.i_x]
         self._truth = truth
         return self.sensors.sample(self.t, truth, noisy=noisy)
 
@@ -628,7 +657,8 @@ class Simulator:
         #    previous step's speed pickup
         cmds = self.control.update(self.last_obs.values,
                                    self.sensors.last_protection["frequency"], self.dt,
-                                   self.disc.reboiler_open)
+                                   self.disc.reboiler_open,
+                                   self.disc.pump_modes["fp2"] in (MODE_STARTING, MODE_RUNNING))
         if self.disc.mft:
             cmds = replace(cmds, firing_cmd=0.0)
         if self.disc.turbine_trip:
@@ -741,6 +771,11 @@ class Simulator:
                 out[f"{name}.output"] = pi.output
             out["reboiler.heat_limit_mw"] = c.reboiler.heat_limit / 1e6
             out["reboiler.limited_by"] = c.reboiler.limited_by
+        if c.fp2 is not None:
+            out["fp2_speed.mode"] = c.fp2.pi.mode
+            out["fp2_speed.setpoint"] = c.fp2.pi.sp
+            out["fp2_speed.output"] = c.fp2.pi.output
+            out["fp2.speed"] = c.fp2.target
         return out
 
     @property
@@ -812,7 +847,7 @@ class Simulator:
         h_c = sp.hf_t(sp.tsat_lowp(p_cond))
         rb = plant.reboiler
         rb_x = rb_xd = 0.0
-        rb_fixed: dict[int, float] = {}
+        held: dict[int, float] = {}       # states known beforehand, held in the solve
         if rb is None:
             m_peg = da.m_pegging(m_turb, h_c, p0, sp.h_g(p0))
             m_fw = m_turb + m_peg
@@ -824,7 +859,7 @@ class Simulator:
             q_heat = self.disc.q_heat_demand
             y_rb = plant.registry.initial_vector()
             rb_x, rb_xd = rb.steady_init(y_rb, p0, sp.h_g(p0), da.p.p_da, q_heat)
-            rb_fixed = {i: float(y_rb[i]) for i in (rb.valve.i_x, rb.i_p, rb.i_m)}
+            held = {i: float(y_rb[i]) for i in (rb.valve.i_x, rb.i_p, rb.i_m)}
             f = rb.flows(y_rb.tolist(), p0, sp.h_g(p0), da.p.p_da, q_heat, rb_xd)
             m_peg, _ = da.pegging_and_vent(m_turb, h_c, f.m_drain, f.h_drain, p0, sp.h_g(p0))
             m_fw = m_turb + m_peg + f.m_steam
@@ -840,7 +875,10 @@ class Simulator:
         y[reg.index("cp2.s")] = 0.0
         y[reg.index("fp1.s")] = 1.0
         y[reg.index("fp2.s")] = 0.0
-        for i, v in rb_fixed.items():
+        if plant.steam_drive is not None:      # FP-2 starts at rest, as its motor would
+            self.control.fp2.reset()
+            held |= {plant.pumps["fp2"].i_s: 0.0, plant.steam_drive.valve.i_x: 0.0}
+        for i, v in held.items():
             y[i] = v
         plant.drum.steady_init(y, p0, m_fw, q_fire)
         if plant.economizer is not None:
@@ -855,7 +893,8 @@ class Simulator:
         i_thr = reg.index("throttle.x")
         i_fir = reg.index("firing.x")
         i_omega = reg.index("rotor.omega")
-        pump_idx = [plant.pumps[n].i_s for n in PUMP_NAMES]
+        pump_idx = [i for i in (plant.pumps[n].i_s for n in PUMP_NAMES) if i not in held]
+        n_p = len(pump_idx)
         # NOTE: hotwell.M's mass-balance row is linearly dependent with da.M's
         # at the solution (both pin the same condensate flow), so the hotwell
         # is pinned by LEVEL = nominal instead; dM_hw/dt = 0 then follows.
@@ -870,11 +909,11 @@ class Simulator:
             slow_idx += eco.state_indices()
             slow_scale = np.concatenate([slow_scale, eco.deriv_scales()])
         n_slow = len(slow_idx)
-        # every unknown needs exactly one residual row (4 pump rows + slow rows +
-        # 5 loop/level rows + 1 block-power row = n states + lcv_x + P_b); a
+        # every unknown needs exactly one residual row (pump rows + slow rows + 5
+        # loop/level rows + 1 block-power row + held states = n states + lcv_x + P_b); a
         # missing row would leave an unwritten np.empty slot below
-        assert 4 + n_slow + 6 + len(rb_fixed) == reg.n + 2, (
-            f"steady-state residual has {4 + n_slow + 6 + len(rb_fixed)} rows "
+        assert n_p + n_slow + 6 + len(held) == reg.n + 2, (
+            f"steady-state residual has {n_p + n_slow + 6 + len(held)} rows "
             f"for {reg.n + 2} unknowns")
         disc = self.disc
 
@@ -900,16 +939,16 @@ class Simulator:
                             firing_cmd=yy[i_fir], lcv_x=lcv, rb_cmd=rb_x, rb_drain_x=rb_xd)
             ydot, aux = plant.deriv(yy, cmds, disc)
             r = np.empty(reg.n + 2)
-            r[0:4] = ydot[pump_idx]
-            r[4:4 + n_slow] = ydot[slow_idx] / slow_scale
-            k = 4 + n_slow
+            r[0:n_p] = ydot[pump_idx]
+            r[n_p:n_p + n_slow] = ydot[slow_idx] / slow_scale
+            k = n_p + n_slow
             r[k] = (aux.hw_level_rel - plant.condenser.p.hw_level_init) / 1e-3
             r[k + 1] = (aux.p_drum - p0) / 1e4
             r[k + 2] = plant.drum_level_measured(aux) / 1e-3
             r[k + 3] = aux.da_level_rel / 1e-3
             r[k + 4] = (yy[i_omega] - omega0) / 1e-3
             r[k + 5] = (p_b - (load_w + p_solar - aux.p_station_service)) / 1e3
-            for j, (i, v) in enumerate(rb_fixed.items()):
+            for j, (i, v) in enumerate(held.items()):
                 r[k + 6 + j] = (yy[i] - v) / u_char[i]
             return r
 
@@ -1047,5 +1086,7 @@ class Simulator:
             e_in=aux.m_makeup * aux.h_makeup,
             e_out=aux.m_leak * aux.h_leak
             + (aux.m_spill + aux.m_shell_spill) * aux.h_spill
-            + ((aux.reboiler.q + aux.reboiler.m_leak * aux.reboiler.h_drain
-                + aux.m_da_vent * aux.h_da_vent) if aux.reboiler is not None else 0.0))
+            + ((aux.reboiler.q + aux.reboiler.m_leak * aux.reboiler.h_drain)
+               if aux.reboiler is not None else 0.0)
+            + aux.m_da_vent * aux.h_da_vent
+            + (aux.fp2_drive.power if aux.fp2_drive is not None else 0.0))

@@ -78,7 +78,8 @@ def test_every_window_has_an_alarm_response_section_and_vice_versa():
 
 
 OPTIONAL_CHAPTERS = {"09-solar-and-battery.md": ("solar", "battery"),
-                     "10-reboiler.md": ("reboiler",)}
+                     "10-reboiler.md": ("reboiler",),
+                     "11-steam-driven-feed-pump.md": ("steam_pump",)}
 
 
 def test_every_option_has_a_chapter():
